@@ -39,7 +39,14 @@ $('#btnFree').onclick = e => { const on = !e.currentTarget.classList.contains('o
 /* tilt: Android needs no permission (auto on), iOS asks only when the button is tapped */
 if ('DeviceOrientationEvent' in window && isTouch) {
   const b = $('#btnTilt'); b.hidden = false;
-  b.onclick = async () => { if (b.classList.contains('on')) { H.disableTilt(); b.classList.remove('on'); } else if (await H.enableTilt()) b.classList.add('on'); };
+  b.onclick = () => {
+    if (b.classList.contains('on')) { H.disableTilt(); b.classList.remove('on'); toast('Tilt off'); return; }
+    H.enableTilt().then(r => {   // called straight from the tap so iPhone shows its motion prompt
+      if (r === 'on') { b.classList.add('on'); toast('Tilt on · lean your phone to look around'); }
+      else if (r === 'denied') toast('Motion access was blocked. Reload the page and tap Allow.');
+      else toast('No motion sensor reported. Try again after moving the phone.');
+    });
+  };
 }
 
 /* full screen (Android/desktop; iPhone Safari does not allow it for pages) */
@@ -54,9 +61,22 @@ H.start().then(() => { fill.style.width = '100%'; btn.disabled = false; btn.text
 btn.onclick = async () => {
   $('#intro').classList.add('gone');
   if (fsOK && isTouch && !isIOS) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  if (isTouch && !isIOS && 'DeviceOrientationEvent' in window) { if (await H.enableTilt()) $('#btnTilt').classList.add('on'); }
   setTimeout(() => H.goStage(0), 50);
 };
+
+/* toast */
+let tt; function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* "The math" button: unroll the array into the straight 1-D model, then glide down to the equations */
+let unrolling = false;
+$('#scrollCue').onclick = e => {
+  e.preventDefault(); if (unrolling) return; unrolling = true;
+  const go = () => { $('#hero').classList.add('unrolling'); H.startUnroll(() => { document.querySelector('#math').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => { $('#hero').classList.remove('unrolling'); unrolling = false; }, 900); }); };
+  if (H.state.stage !== 3) { H.goStage(3); setTimeout(go, 1900); } else go();
+};
+/* back to the top: spinning head again */
+document.querySelector('.back').onclick = e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); H.resetHero(); };
+new IntersectionObserver(es => { if (es[0].intersectionRatio > 0.6 && H.isUnrolled() && !unrolling) H.resetHero(); }, { threshold: [0.6] }).observe($('#hero'));
 
 /* math sections */
 const boot = () => buildModels($('#models'));

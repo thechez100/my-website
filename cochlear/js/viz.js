@@ -110,7 +110,7 @@ const MODELS = [
   tex: String.raw`S_N(x)=\sum_{i=1}^{\htmlClass{v-N}{N}}E_0\,e^{-\htmlClass{v-l}{\lambda}\,|x-x_i|}\;\ge\;\htmlClass{v-s}{S_{\min}}`,
   params: [{ k: 'N', n: 'N', min: 2, max: 30, step: 1, v: 12 }, { k: 'lam', n: 'λ', min: .2, max: 2, step: .01, v: .75, u: 'mm⁻¹' }, { k: 'Smin', n: 'S_min', min: .3, max: 2.5, step: .05, v: 1 }],
   scale: P => ({ N: .75 + .7 * (P.N - 2) / 28, l: .8 + .6 * (P.lam - .2) / 1.8, s: .8 + .6 * (P.Smin - .3) / 2.2 }),
-  init: S => { S.bolt = 0; S.sparks = []; },
+  init: S => {},
   status: P => { const m = M.lowestS(P.N, L, P.lam); return m >= P.Smin; },
   ro: P => { const m = M.lowestS(P.N, L, P.lam); let dead = 0; for (let k = 0; k <= 400; k++) if (M.S(L * k / 400, P.N, L, P.lam) < P.Smin) dead++; const ok = m >= P.Smin;
     return [[`min S_N = <b>${fmt(m, 3)} E₀</b>`], [ok ? '✓ no dead zones' : `✗ dead zone ${Math.round(dead / 4.01)}% of array`, ok ? 'ok' : 'bad']]; },
@@ -127,17 +127,22 @@ const MODELS = [
     const pulse = .28 + .14 * Math.sin(t * 5);
     g.fillStyle = rgba(C.rd, pulse); let inDead = false, deadStart = 0, widest = [0, 0];
     for (let k = 0; k <= n; k++) { const below = pts[k][2] < P.Smin; if (below && !inDead) { inDead = true; deadStart = k; } if ((!below || k === n) && inDead) { inDead = false; const a = deadStart, b = k; g.beginPath(); g.moveTo(pts[a][0], f.Y(P.Smin)); for (let j = a; j <= b; j++) g.lineTo(pts[j][0], pts[j][1]); g.lineTo(pts[b][0], f.Y(P.Smin)); g.fill(); if (b - a > widest[1] - widest[0]) widest = [a, b]; } }
-    hline(g, f, P.Smin, C.au, 'S_min = ' + fmt(P.Smin));
-    // lightning S_N: jittered strands + travelling bolt
-    const jit = k => [[pts[k][0], pts[k][1] + (rand() - .5) * 3.2]];
-    for (let s = 0; s < 2; s++) { const jp = pts.map((p, k) => [p[0], p[1] + (rand() - .5) * (2.5 + s * 2)]); g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(s ? C.vi : '#9ff6ff', .35); g.lineWidth = 1; path(g, jp); g.stroke(); g.restore(); }
-    glow(g, pts.map(p => [p[0], p[1]]), C.cy, 2.1, 1.15);
-    S.bolt = (S.bolt + dt * .55) % 1.25; const bk = Math.floor(S.bolt * n);
-    if (bk <= n) { const seg = pts.slice(Math.max(0, bk - 26), Math.min(n + 1, bk + 1)).map(p => [p[0], p[1]]); if (seg.length > 1) glow(g, seg, '#ffffff', 2.6, 1.6); }
-    if (rand() < .18) { const k = Math.floor(rand() * n); const [x, y] = pts[k]; const arc = [[x, y]]; let cx = x, cy = y; for (let j = 0; j < 5; j++) { cx += (rand() - .5) * 14; cy += -6 - rand() * 8; arc.push([cx, cy]); } S.sparks.push({ arc, life: 1 }); }
-    S.sparks = S.sparks.filter(s => { s.life -= dt * 6; glow(g, s.arc, '#bff8ff', .8, s.life); return s.life > 0; });
-    // electrodes flash as the bolt passes
-    for (let i = 0; i < N; i++) { const xi = i * d, near = Math.abs(f.X(xi) - (pts[Math.min(bk, n)] || pts[n])[0]) < 14; dot(g, f.X(xi), f.Y(0), near ? 4.5 : 3, near ? '#ffffff' : C.cy, near ? 3 : 1.4); }
+    hline(g, f, P.Smin, C.au, ''); g.font = `600 10.5px ${MONO}`; g.fillStyle = C.au; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText('S_min = ' + fmt(P.Smin), f.p.l + 6, f.Y(P.Smin) - 3);
+    // wave: each electrode sends out ripples in turn; a soft crest travels along S_N
+    const per = 2.4, ph = t % per;
+    for (let i = 0; i < N; i++) {
+      const xi = i * d, t0 = ph - (i / N) * per * .55; if (t0 < 0) continue;
+      for (let r = 0; r < 2; r++) { const age = t0 - r * .35; if (age < 0 || age > 1.2) continue;
+        const rad = (f.X(age * 3.2 / P.lam) - f.X(0)), a = .32 * Math.exp(-age * 2.6);
+        g.strokeStyle = rgba(C.cy, a); g.lineWidth = 1.4; g.beginPath(); g.ellipse(f.X(xi), f.Y(0), rad, rad * .55, 0, Math.PI, 2 * Math.PI); g.stroke(); }
+    }
+    glow(g, pts.map(p => [p[0], p[1]]), C.cy, 2.1, 1.05);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    const crest = (t * .28) % 1.3 - .15;
+    for (let k = 0; k < n; k++) { const u = k / n, w = Math.exp(-Math.pow((u - crest) / .07, 2)) + .35 * Math.exp(-Math.pow((u - crest + .5) / .06, 2));
+      if (w < .03) continue; g.strokeStyle = rgba('#d8fbff', .75 * w); g.lineWidth = 2 + 4 * w; g.beginPath(); g.moveTo(pts[k][0], pts[k][1]); g.lineTo(pts[k + 1][0], pts[k + 1][1]); g.stroke(); }
+    g.restore();
+    for (let i = 0; i < N; i++) { const xi = i * d, t0 = ph - (i / N) * per * .55, act = t0 > 0 && t0 < .25 ? 1 - t0 / .25 : 0; dot(g, f.X(xi), f.Y(0), 3 + 2 * act, act > .1 ? '#e8fdff' : C.cy, 1.4 + 2 * act); }
     // weakest point
     let km = 0; pts.forEach((p, k) => { if (p[2] < pts[km][2]) km = k; });
     const ok = pts[km][2] >= P.Smin; const [mx, my] = pts[km];
@@ -176,39 +181,49 @@ const MODELS = [
     const ic = Math.ceil(N / 2); pill(g, f.X(ic), f.Y(R[ic - 1]) - 16, 'max', R[ic - 1] > P.Rmax ? C.rd : C.gr);
   } },
 
-{ id: 'thm', part: '(e)', title: 'Theorem 1: where the weakest point hides', h: .64, tag: 'tug of war',
-  blurb: 'Inside one gap, the pull from the left (A_k) and right (B_k) decides where the dip sits. The stronger side pushes it away. Pick a gap.',
-  tex: String.raw`\begin{gathered}t_k^{*}=\frac{d}{2}+\frac{1}{2\lambda}\,\ln\frac{\htmlClass{v-A}{A_k}}{\htmlClass{v-B}{B_k}}\\[2pt] \min_{[x_k,x_{k+1}]}S_N=2E_0e^{-\lambda d/2}\sqrt{A_kB_k}\end{gathered}`,
+{ id: 'thm', part: '(e)', title: 'Theorem 1: where the weakest point hides', h: .82, tag: 'balance of pulls',
+  blurb: 'Inside one gap, purple is the pull from every electrode on the left (A_k) and gold from the right (B_k). S_N is their sum, and its dip sits exactly where the two pulls are equal.',
+  tex: String.raw`\begin{gathered}\underbrace{\htmlClass{v-A}{A_k}\,e^{-\lambda t}}_{\text{left pull}}=\underbrace{\htmlClass{v-B}{B_k}\,e^{-\lambda(d-t)}}_{\text{right pull}}\ \Longrightarrow\ t_k^{*}=\frac{d}{2}+\frac{1}{2\lambda}\ln\frac{A_k}{B_k}\\[2pt] \min_{[x_k,x_{k+1}]}S_N=2E_0e^{-\lambda d/2}\sqrt{A_kB_k}\end{gathered}`,
   params: [{ k: 'k', n: 'gap k', min: 1, max: 11, step: 1, v: 1 }, { k: 'N', n: 'N', min: 3, max: 24, step: 1, v: 12 }, { k: 'lam', n: 'λ', min: .2, max: 2, step: .01, v: .75, u: 'mm⁻¹' }],
   scale: P => { const G = M.gap(Math.min(P.k, P.N - 1), P.N, L, P.lam), s = G.A / (G.A + G.B); return { A: .7 + 1.0 * s, B: .7 + 1.0 * (1 - s) }; },
   link: (P, set, el) => { const mx = P.N - 1; el.k.max = mx; if (P.k > mx) set('k', mx); },
   init: S => { S.ph = 0; },
-  ro: P => { const G = M.gap(Math.min(P.k, P.N - 1), P.N, L, P.lam), d = L / (P.N - 1); return [[`A_k = <b>${fmt(G.A)}</b>`], [`B_k = <b>${fmt(G.B)}</b>`], [`t* = <b>${fmt(G.t, 3)} mm</b> vs d/2 = ${fmt(d / 2, 3)}`], G.clamped ? ['endpoint minimum (critical point outside gap)', 'bad'] : [`min = <b>${fmt(G.val, 3)} E₀</b>`]]; },
+  ro: P => { const G = M.gap(Math.min(P.k, P.N - 1), P.N, L, P.lam), d = L / (P.N - 1); return [[`A_k = <b>${fmt(G.A)}</b>`], [`B_k = <b>${fmt(G.B)}</b>`], [`t* = <b>${fmt(G.t, 3)} mm</b> vs d/2 = ${fmt(d / 2, 3)}`], G.clamped ? ['pulls never balance here: minimum at the end of the gap', 'bad'] : [`min = <b>${fmt(G.val, 3)} E₀</b>`]]; },
   pointer(e, f, P, S, set) { if (e.type !== 'down' || e.y > S.strip) return; const x = S.fo.ix(e.x), d = L / (P.N - 1); set('k', clamp(Math.floor(x / d) + 1, 1, P.N - 1)); },
   draw(g, W, H, P, t, dt, S) {
     const N = P.N, k = Math.min(P.k, N - 1), d = L / (N - 1), G = M.gap(k, N, L, P.lam), xk = (k - 1) * d;
     // overview strip (tap to pick a gap)
     const strip = 40; S.strip = strip + 6; const fo = frameOf(W, strip, 0, L, 0, 1, { l: 14, r: 14, t: 6, b: 10 }); S.fo = fo;
-    g.fillStyle = rgba(C.cy, .12); g.fillRect(fo.X(xk), 4, fo.X(xk + d) - fo.X(xk), strip - 8);
+    g.fillStyle = rgba(C.cy, .14); g.fillRect(fo.X(xk), 4, fo.X(xk + d) - fo.X(xk), strip - 8);
     g.strokeStyle = rgba(C.cy, .5); g.beginPath(); for (let q = 0; q <= 200; q++) { const x = L * q / 200, y = strip - 8 - (M.S(x, N, L, P.lam) / M.highestS(N, L, P.lam)) * (strip - 16); q ? g.lineTo(fo.X(x), y) : g.moveTo(fo.X(x), y); } g.stroke();
     for (let i = 0; i < N; i++) { g.fillStyle = C.cy; g.beginPath(); g.arc(fo.X(i * d), strip - 5, 2, 0, 7); g.fill(); }
-    // zoomed gap
-    const vals = []; for (let q = 0; q <= 200; q++) { const tt = d * q / 200; vals.push([tt, M.S(xk + tt, N, L, P.lam)]); }
-    const lo = Math.min(...vals.map(v => v[1])), hi = Math.max(...vals.map(v => v[1]));
-    const f = frameOf(W, H, -d * .55, d * 1.55, lo - (hi - lo) * .25 - .02, hi + (hi - lo) * .2 + .02, { t: strip + 18, b: 30, l: 40 });
-    axes(g, f, { xl: 't (mm)', yl: 'S_N', xt: [0, +(d / 2).toFixed(2), +d.toFixed(2)] });
-    g.save(); g.setLineDash([3, 5]); g.strokeStyle = rgba(C.ink, .35); g.beginPath(); g.moveTo(f.X(d / 2), f.p.t); g.lineTo(f.X(d / 2), H - f.p.b); g.stroke(); g.restore();
-    glow(g, vals.map(([tt, v]) => [f.X(tt), f.Y(v)]), C.cy, 2.2);
-    const mx = f.X(G.t), my = f.Y(G.val); dot(g, mx, my, 5.5, G.clamped ? C.rd : C.gr, 2.2);
-    pill(g, mx, my + 22, 't* = ' + fmt(G.t, 3), G.clamped ? C.rd : C.gr);
-    // pressure arrows: size ~ A_k and B_k
-    S.ph = (S.ph + dt) % 1; const sA = G.A / (G.A + G.B), sB = 1 - sA, cy = (f.p.t + H - f.p.b) / 2;
-    const arrow = (x0, dir, s, col, lab) => { const len = 26 + 70 * s, th = 8 + 22 * s; g.save(); g.globalCompositeOperation = 'lighter';
-      for (let c = 0; c < 3; c++) { const o = ((S.ph + c / 3) % 1) * len; const x = x0 + dir * o; g.strokeStyle = rgba(col, .25 + .6 * (1 - Math.abs(o / len - .5) * 2)); g.lineWidth = 3; g.beginPath(); g.moveTo(x, cy - th); g.lineTo(x + dir * th * .8, cy); g.lineTo(x, cy + th); g.stroke(); }
-      g.restore(); g.fillStyle = col; g.font = `600 ${11 + 8 * s}px ${MONO}`; g.textAlign = dir > 0 ? 'left' : 'right'; g.textBaseline = 'bottom'; g.fillText(lab, x0, cy - th - 6); };
-    arrow(f.X(-d * .5), 1, sA, C.vi, 'A_k'); arrow(f.X(d * 1.5), -1, sB, C.au, 'B_k');
-    dot(g, f.X(0), f.Y(M.S(xk, N, L, P.lam)), 3.5, C.cy, 1.5); dot(g, f.X(d), f.Y(M.S(xk + d, N, L, P.lam)), 3.5, C.cy, 1.5);
-    g.fillStyle = C.mute; g.font = `10px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(`gap ${k}: [x${k}, x${k + 1}]  · tap the strip`, 14, strip + 1);
+    g.fillStyle = C.mute; g.font = `10px ${MONO}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(`gap ${k}: [x${k}, x${k + 1}] · tap the strip to pick`, 14, strip + 1);
+    // zoomed gap: left pull, right pull, and their sum
+    const Lp = tt => G.A * Math.exp(-P.lam * tt), Rp = tt => G.B * Math.exp(-P.lam * (d - tt)), Sx = tt => Lp(tt) + Rp(tt);
+    const top = Math.max(Sx(0), Sx(d)) * 1.12;
+    const f = frameOf(W, H, 0, d, 0, top, { t: strip + 62, b: 30, l: 40, r: 16 });
+    axes(g, f, { xl: 't (mm)', xt: [0, +(d / 2).toFixed(2), +d.toFixed(2)], yt: [0, +(top / 2).toFixed(2)] });
+    const line = (fn, n = 120) => { const a = []; for (let q = 0; q <= n; q++) { const tt = d * q / n; a.push([f.X(tt), f.Y(fn(tt))]); } return a; };
+    const fillUnder = (fn, col) => { const a = line(fn); const gr = g.createLinearGradient(0, f.p.t, 0, f.Y(0)); gr.addColorStop(0, rgba(col, .22)); gr.addColorStop(1, rgba(col, .02)); g.fillStyle = gr; path(g, a); g.lineTo(f.X(d), f.Y(0)); g.lineTo(f.X(0), f.Y(0)); g.fill(); };
+    fillUnder(Lp, C.vi); fillUnder(Rp, C.au);
+    glow(g, line(Lp), C.vi, 1.8, .8); glow(g, line(Rp), C.au, 1.8, .8); glow(g, line(Sx), C.cy, 2.3, 1.1);
+    g.save(); g.setLineDash([3, 5]); g.strokeStyle = rgba(C.ink, .3); g.beginPath(); g.moveTo(f.X(d / 2), f.p.t); g.lineTo(f.X(d / 2), H - f.p.b); g.stroke(); g.restore();
+    g.font = `600 11px ${MONO}`; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillStyle = C.vi; g.fillText('left pull', f.X(0) + 6, f.Y(Lp(d * .08)) + 8); g.textAlign = 'right'; g.fillStyle = C.au; g.fillText('right pull', f.X(d) - 6, f.Y(Rp(d * .92)) + 8);
+    g.textBaseline = 'bottom'; g.fillStyle = C.cy; g.textAlign = 'center'; g.fillText('S_N = left + right', f.X(d / 2), f.Y(Sx(d / 2)) - 8);
+    // scanner: compare the two pulls at a moving t, and flash when they balance
+    S.ph = (S.ph + dt * .22) % 2; const u = S.ph < 1 ? S.ph : 2 - S.ph, ts = d * (.04 + .92 * u);
+    const lv = Lp(ts), rv = Rp(ts), bal = Math.abs(lv - rv) / (lv + rv) < .06;
+    g.strokeStyle = rgba('#ffffff', .35); g.lineWidth = 1; g.beginPath(); g.moveTo(f.X(ts), f.p.t); g.lineTo(f.X(ts), f.Y(0)); g.stroke();
+    dot(g, f.X(ts), f.Y(lv), 3.5, C.vi, 1.6); dot(g, f.X(ts), f.Y(rv), 3.5, C.au, 1.6); dot(g, f.X(ts), f.Y(Sx(ts)), 3.5, '#ffffff', 1.6);
+    const bx = 14, by = strip + 20, bw = W - 14 - 58 - 70, mx = Math.max(lv, rv, 1e-6);
+    g.fillStyle = bal ? C.gr : C.mute; g.font = `600 10px ${MONO}`; g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText(bal ? 'EQUAL' : 'at the line', W - 14, by + 8);
+    g.fillStyle = C.vi; g.fillRect(bx + 44, by + 2, bw * lv / mx, 9); g.fillStyle = C.au; g.fillRect(bx + 44, by + 17, bw * rv / mx, 9);
+    g.font = `10px ${MONO}`; g.textBaseline = 'top'; g.textAlign = 'left'; g.fillStyle = C.vi; g.fillText('left', bx, by + 1); g.fillStyle = C.au; g.fillText('right', bx, by + 16);
+    // the balance point = the minimum
+    if (!G.clamped) { const X = f.X(G.t); g.save(); g.setLineDash([4, 4]); g.strokeStyle = bal ? C.gr : rgba(C.gr, .6); g.lineWidth = 1.5; g.beginPath(); g.moveTo(X, f.Y(Lp(G.t))); g.lineTo(X, f.Y(G.val)); g.stroke(); g.restore();
+      dot(g, X, f.Y(Lp(G.t)), bal ? 6 : 4, C.gr, bal ? 3 : 1.8); dot(g, X, f.Y(G.val), bal ? 7 : 5, C.gr, bal ? 3.2 : 2);
+      pill(g, clamp(X, 80, W - 80), Math.min(H - f.p.b - 12, f.Y(Lp(G.t)) + 24), bal ? 'equal pulls → minimum' : 't* = ' + fmt(G.t, 3) + ' mm', C.gr); }
+    else { const X = f.X(G.t); dot(g, X, f.Y(G.val), 5, C.rd, 2); pill(g, clamp(X, 80, W - 80), f.Y(G.val) - 18, 'no balance: endpoint', C.rd); }
   } },
 
 { id: 'map', part: '(f)', title: 'The design space: which N work?', h: .74, tag: 'drag the crosshair',

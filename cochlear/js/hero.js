@@ -65,7 +65,7 @@ new ResizeObserver(resize).observe(wrap);
 const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 140);   // keeps z <= constant
 function holo(color, opacity, extra = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uTime: { value: 0 }, uCut: { value: new THREE.Vector4(0, 0, -1, 140) }, uCutGlow: { value: 1 }, uScan: { value: extra.scan ?? 1 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uTime: { value: 0 }, uCut: { value: new THREE.Vector4(0, 0, -1, 140) }, uCutGlow: { value: 1 }, uScan: { value: extra.scan ?? 1 }, uShade: { value: extra.shade ?? 0 } },
     vertexShader: `
       #include <common>
       #include <clipping_planes_pars_vertex>
@@ -79,7 +79,7 @@ function holo(color, opacity, extra = {}) {
     fragmentShader: `
       #include <common>
       #include <clipping_planes_pars_fragment>
-      uniform vec3 uColor; uniform float uOpacity, uTime, uCutGlow, uScan; uniform vec4 uCut;
+      uniform vec3 uColor; uniform float uOpacity, uTime, uCutGlow, uScan, uShade; uniform vec4 uCut;
       varying vec3 vN; varying vec3 vW; varying vec3 vV;
       void main(){
         #include <clipping_planes_fragment>
@@ -87,12 +87,13 @@ function holo(color, opacity, extra = {}) {
         float fr=pow(1.0-abs(dot(n,v)),3.0);
         float scan=uScan*(0.5+0.5*sin(vW.y*1.1-uTime*4.0));
         float band=uScan*smoothstep(0.985,1.0,sin(vW.y*0.045-uTime*0.9));
+        vec3 nn=dot(n,v)<0.0?-n:n; float lam=max(dot(nn,normalize(vec3(0.45,0.55,0.7))),0.0);
         float cut=uCutGlow*smoothstep(2.2,0.0,abs(dot(uCut.xyz,vW)+uCut.w));
-        vec3 col=uColor*(0.05+0.9*fr+0.05*scan+0.8*band)+vec3(0.75,1.0,1.0)*cut*1.2;
-        float a=uOpacity*(0.015+0.75*fr+0.03*scan+0.35*band)+cut*0.8*uOpacity;
+        vec3 col=uColor*(0.05+0.9*fr+0.05*scan+0.45*band+uShade*0.55*pow(lam,1.6))+vec3(0.75,1.0,1.0)*cut*1.2;
+        float a=uOpacity*(0.015+0.75*fr+0.03*scan+0.2*band+uShade*0.35*pow(lam,1.6))+cut*0.8*uOpacity;
         gl_FragColor=vec4(col,clamp(a,0.0,1.0));
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clipping: true,
+    transparent: true, depthWrite: false, depthTest: extra.depthTest ?? true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clipping: true,
     clippingPlanes: extra.clip === false ? [] : [cutPlane],
     userData: { base: opacity },
   });
@@ -110,7 +111,10 @@ async function loadHead() {
   const off = 8 + nv * 6; const idx = nv < 65536 ? new Uint16Array(buf, off, nf * 3) : new Uint32Array(buf, off, nf * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
-  const skin = new THREE.Mesh(g, holo('#35e0f0', 0.55)); headGroup.add(skin); holoMats.push(skin.material);
+  // depth pre-pass: only the nearest skin surface glows, so the face reads clearly
+  const pre = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  pre.renderOrder = -1; headGroup.add(pre);
+  const skin = new THREE.Mesh(g, holo('#35e0f0', 0.62, { shade: 1 })); headGroup.add(skin); holoMats.push(skin.material);
   const skull = new THREE.Mesh(g, holo('#9fe9ff', 0.16)); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
   // point dust on the skin
   const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
@@ -200,6 +204,33 @@ const carrierR = (th, f) => 0.33 * f.a + 0.06;
 const arrayMesh = new THREE.Mesh(tube(arrPath, thAt(-2.2), thAt(state.L + 0.3), 500, carrierR, 16), silicone);
 coch.add(arrayMesh);
 const ARR_SEG = 500;
+const unroll = { u: 0, run: null, dir: new THREE.Vector3(1, 0, 0), mid: new THREE.Vector3() };
+function buildStraight() {   // straight copy of the array geometry, laid along the camera's right-hand direction
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const qi = coch.quaternion.clone().invert(); const dir = right.applyQuaternion(qi).normalize();
+  const upL = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).applyQuaternion(qi).normalize();
+  const N1 = new THREE.Vector3().crossVectors(dir, upL).normalize(), N2 = new THREE.Vector3().crossVectors(N1, dir).normalize();
+  const mid = coch.worldToLocal(controls.target.clone());
+  unroll.dir.copy(dir); unroll.mid.copy(mid); unroll.up = upL;
+  const line = th => { const x = xOfTh(th); return { c: mid.clone().addScaledVector(dir, x - state.L / 2), T: dir, N1, N2, a: sp(th).a }; };
+  const g = tube(line, thAt(-2.2), thAt(state.L + 0.3), 500, (th) => carrierR(th, frame(th)), 16);
+  const geo = arrayMesh.geometry; geo.morphAttributes.position = [g.attributes.position]; geo.morphAttributes.normal = [g.attributes.normal];
+  arrayMesh.updateMorphTargets(); arrayMesh.morphTargetInfluences[0] = 0;
+}
+function setUnroll(u) {
+  unroll.u = u; if (arrayMesh.morphTargetInfluences) arrayMesh.morphTargetInfluences[0] = u;
+  bone.visible = duct.visible = ribbon.visible = modiolus.visible = u < 0.98; stubMesh.visible = u < 0.15;
+  bone.opacity = 0.3 * (1 - u); duct.opacity = 0.38 * (1 - u); ribbon.material.opacity = 0.72 * (1 - u);
+  placeContacts();
+}
+export function startUnroll(done) {
+  if (insertion < state.L) { insAnim = null; setInsertion(state.L + 0.3); }
+  buildStraight(); unroll.run = { t: 0, done };
+  const far = controls.target.clone().add(camera.position.clone().sub(controls.target).normalize().multiplyScalar(camera.aspect < 1 ? 64 : 36));
+  tw = { t: 0, dur: 1.8, p0: camera.position.clone(), t0: controls.target.clone(), p1: far, t1: controls.target.clone(), S: STAGES[3] }; transitioning = true;
+}
+export function resetHero() { unroll.run = null; setUnroll(0); insAnim = null; setInsertion(state.L + 0.3); goStage(0); }
+export const isUnrolled = () => unroll.u > 0.5;
 function setInsertion(s) {                              // s: how far the tip has gone in (mm along the duct)
   const t0 = thAt(-2.2), t1 = thAt(state.L + 0.3); const thTip = thAt(Math.min(s, state.L + 0.3));
   const k = Math.max(0, Math.min(1, (thTip - t0) / (t1 - t0)));
@@ -226,6 +257,7 @@ function rebuildContacts() {
   }
   placeContacts();
 }
+const _q = new THREE.Quaternion();
 function placeContacts() {
   const L = state.L; const up = new THREE.Vector3(0, 1, 0);
   for (const c of contacts) {
@@ -235,7 +267,8 @@ function placeContacts() {
     if (!vis) continue;
     const f = arrPath(thAt(s)); const r = 0.33 * f.a + 0.075;
     c.mesh.position.copy(f.c); c.mesh.quaternion.setFromUnitVectors(up, f.T); c.mesh.scale.set(r, 0.32, r);
-    c.halo.position.copy(f.c);
+    if (unroll.u > 0) { const lp = unroll.mid.clone().addScaledVector(unroll.dir, c.x - L / 2); c.mesh.position.lerp(lp, unroll.u); _q.setFromUnitVectors(up, unroll.dir); c.mesh.quaternion.slerp(_q, unroll.u); }
+    c.halo.position.copy(c.mesh.position);
   }
 }
 
@@ -257,7 +290,7 @@ context2.add(new THREE.Mesh(new THREE.TubeGeometry(nerveCurve, 40, 1.1, 14, fals
 const rwWorld = coch.localToWorld(arrPath(thAt(-2.2)).c.clone());
 const leadCurve = new THREE.CatmullRomCurve3([rwWorld, rwWorld.clone().add(new THREE.Vector3(4, 1, -3)), new THREE.Vector3(53, -10, -16), new THREE.Vector3(62, 4, -32), new THREE.Vector3(66, 18, -46)]);
 context2.add(new THREE.Mesh(new THREE.TubeGeometry(leadCurve, 80, 0.75, 12, false), silicone));
-const stub = new THREE.CatmullRomCurve3(leadCurve.getPoints(60).slice(0, 9)); ear.add(new THREE.Mesh(new THREE.TubeGeometry(stub, 24, 0.75, 12, false), silicone));
+const stub = new THREE.CatmullRomCurve3(leadCurve.getPoints(60).slice(0, 9)); const stubMesh = new THREE.Mesh(new THREE.TubeGeometry(stub, 24, 0.75, 12, false), silicone); ear.add(stubMesh);
 const receiver = new THREE.Group(); receiver.position.set(67, 22, -50); receiver.lookAt(140, 30, -80); context2.add(receiver);
 const coil = new THREE.Mesh(new THREE.TorusGeometry(13, 1.4, 16, 64), gold); receiver.add(coil);
 const magnet = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 3, 40), new THREE.MeshStandardMaterial({ color: 0xcfd6de, metalness: 1, roughness: 0.25 })); magnet.rotation.x = Math.PI / 2; receiver.add(magnet);
@@ -285,7 +318,7 @@ export const status = () => statusCache;
 /* ---------------- labels (crisp HTML, projected each frame) ---------------- */
 const labelLayer = $('#hero-labels');
 const LABELS = [];
-function label(text, getPos, stages, cls = '') { const el = document.createElement('div'); el.className = 'lbl ' + cls; el.innerHTML = '<i></i><span>' + text + '</span>'; labelLayer.appendChild(el); LABELS.push({ el, getPos, stages }); }
+function label(text, getPos, stages, cls = '', cond) { const el = document.createElement('div'); el.className = 'lbl ' + cls; el.innerHTML = '<i></i><span>' + text + '</span>'; labelLayer.appendChild(el); LABELS.push({ el, getPos, stages, cond }); }
 const W = v => () => v;
 label('Ear canal', W(new THREE.Vector3(80, -8, -8)), [1]);
 label('Cochlea', W(EAR.clone()), [1], 'hot left low');
@@ -295,15 +328,15 @@ label('Brain', W(new THREE.Vector3(-30, 60, -10)), [1]);
 const loc = (v) => () => coch.localToWorld(v.clone());
 label('Round window', () => rwWorld, [2]);
 label('Apex', loc(centre(TH).add(new THREE.Vector3(0, 1.2, 0))), [2]);
-label('Membrane · S<sub>N</sub> colour', loc(frame(9.5).c), [2], 'hot');
-label('Electrode array', loc(arrPath(thAt(6)).c), [2, 3]);
+label('Membrane', loc(frame(9.5).c), [2], 'hot');
+label('Electrode array', loc(arrPath(thAt(6)).c), [2, 3], '', () => unroll.u < 0.5 && insertion > 3);
 label('x<sub>1</sub> = 0', () => contacts[0] ? coch.localToWorld(contacts[0].mesh.position.clone()) : new THREE.Vector3(), [3]);
 label('x<sub>N</sub> = L', () => contacts.length ? coch.localToWorld(contacts[contacts.length - 1].mesh.position.clone()) : new THREE.Vector3(), [3]);
 const _v = new THREE.Vector3();
 function drawLabels() {
   const w = wrap.clientWidth, h = wrap.clientHeight;
   for (const L of LABELS) {
-    const on = L.stages.includes(state.stage) && !transitioning;
+    const on = L.stages.includes(state.stage) && !transitioning && (!L.cond || L.cond());
     if (!on) { L.el.classList.remove('on'); continue; }
     _v.copy(L.getPos()).project(camera);
     const vis = _v.z < 1 && Math.abs(_v.x) < 1.05 && Math.abs(_v.y) < 1.05;
@@ -334,23 +367,45 @@ export function goStage(i, instant = false) {
   else { tgt = EAR.clone().add(new THREE.Vector3(0, -1.6, 0)); pos = cochView(19).add(new THREE.Vector3(0, -1.6, 0)); }
   controls.autoRotate = S.auto; controls.minDistance = 0.01; controls.maxDistance = 1e5;
   cutTarget = S.cut;
-  if (i === 2 && insertion < 1) runInsertion();
+  if (unroll.u > 0 || unroll.run) { unroll.run = null; setUnroll(0); }
+  if (i === 2) { insAnim = null; setInsertion(0); }
+  if (i === 3 && insertion < state.L) runInsertion(true);
   tw = { t: 0, dur: instant ? 0.001 : (i >= 2 && state.prev <= 1 ? 2.4 : 1.6), p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, S };
   transitioning = true; state.prev = i;
   camera.near = i <= 1 ? 1 : 0.05; camera.updateProjectionMatrix();
   state.listeners.forEach(f => f(state));
 }
 let insAnim = null;
-export function runInsertion() { insertion = 0; setInsertion(0); insAnim = { t: 0 }; }
+export function runInsertion(fast) { insertion = 0; setInsertion(0); insAnim = { t: 0, speed: fast ? 16 : 7.5 }; }
 
 /* ---------------- gyro tilt ---------------- */
 const tilt = { on: false, x: 0, y: 0, tx: 0, ty: 0, base: null };
-export async function enableTilt() {
-  try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; } } catch (e) { return false; }
-  if (!tilt.listening) { window.addEventListener('deviceorientation', e => { if (e.beta == null) return; if (!tilt.base) tilt.base = { b: e.beta, g: e.gamma }; tilt.tx = THREE.MathUtils.clamp((e.gamma - tilt.base.g) * 0.9, -28, 28) * Math.PI / 180; tilt.ty = THREE.MathUtils.clamp((e.beta - tilt.base.b) * 0.6, -18, 18) * Math.PI / 180; }); tilt.listening = true; }
-  tilt.on = true; tilt.base = null; return true;
+// Tilt: works from deviceorientation, or from gravity in devicemotion when orientation is unavailable.
+// On iPhone both permissions must be requested inside the tap, before any await.
+function screenAngle() { return (screen.orientation && screen.orientation.angle) || window.orientation || 0; }
+function applyTilt(lr, fb) {              // lr, fb: degrees of left/right and front/back lean
+  if (!tilt.on) return; tilt.seen = true;
+  if (!tilt.base) tilt.base = { lr, fb };
+  tilt.tx = THREE.MathUtils.clamp((lr - tilt.base.lr) * 1.3, -40, 40) * Math.PI / 180;
+  tilt.ty = THREE.MathUtils.clamp((fb - tilt.base.fb) * 0.9, -25, 25) * Math.PI / 180;
+}
+function onOrient(e) { if (e.beta == null || e.gamma == null) return; tilt.gotOrient = true; const a = screenAngle(); let lr = e.gamma, fb = e.beta; if (a === 90) { lr = e.beta; fb = -e.gamma; } else if (a === -90 || a === 270) { lr = -e.beta; fb = e.gamma; } applyTilt(lr, fb); }
+function onMotion(e) { if (tilt.gotOrient) return; const g = e.accelerationIncludingGravity; if (!g || g.x == null) return; const lr = Math.atan2(g.x, Math.hypot(g.y, g.z)) * 180 / Math.PI * -1, fb = Math.atan2(g.y, g.z) * 180 / Math.PI; applyTilt(lr, fb); }
+export function enableTilt() {
+  const asks = [];
+  try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) asks.push(DeviceOrientationEvent.requestPermission()); } catch (e) {}
+  try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) asks.push(DeviceMotionEvent.requestPermission()); } catch (e) {}
+  // listen right away and judge by whether readings actually arrive (some browsers report 'denied' yet still send them)
+  if (!tilt.listening) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); tilt.listening = true; }
+  tilt.on = true; tilt.base = null; tilt.seen = false;
+  return Promise.allSettled(asks).then(rs => new Promise(res => setTimeout(() => {
+    if (tilt.seen) return res('on');
+    tilt.on = false; const denied = rs.length && !rs.some(r => r.status === 'fulfilled' && r.value === 'granted');
+    res(denied ? 'denied' : 'nosensor');
+  }, 1500)));
 }
 export function disableTilt() { tilt.on = false; tilt.tx = tilt.ty = 0; }
+export function recenterTilt() { tilt.base = null; }
 
 /* ---------------- loop ---------------- */
 const clock = new THREE.Clock(); let visible = true, fpsT = 0, fpsN = 0, tuned = false;
@@ -371,7 +426,7 @@ function loop() {
   cutPlane.constant = cutNow; holoMats.forEach(m => m.uniforms.uCut.value.set(0, 0, -1, cutNow));
   if (headDots) headDots.material.opacity = headFade * (0.08 + 0.22 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
   ear.visible = cutNow < 60 || state.stage >= 1; context.visible = state.stage <= 1; context2.visible = state.stage <= 1;
-  const k3 = Math.min(1, rawDt * 3); bone.opacity += ((state.stage === 3 ? 0.07 : 0.3) - bone.opacity) * k3; duct.opacity += ((state.stage === 3 ? 0.1 : 0.38) - duct.opacity) * k3;
+  const k3 = Math.min(1, rawDt * 3); if (unroll.u === 0) bone.opacity += ((state.stage === 3 ? 0.07 : 0.3) - bone.opacity) * k3; if (unroll.u === 0) duct.opacity += ((state.stage === 3 ? 0.1 : 0.38) - duct.opacity) * k3;
   // camera tween
   if (tw) {
     tw.t += rawDt / tw.dur; const k = ease(Math.min(1, tw.t));
@@ -379,7 +434,8 @@ function loop() {
     if (tw.t >= 1) { const d = camera.position.distanceTo(controls.target); controls.minDistance = Math.min(tw.S.min, d * 0.4); controls.maxDistance = Math.max(tw.S.max, d * 1.5); tw = null; transitioning = false; }
   }
   // insertion animation (game-like: contacts click in one by one)
-  if (insAnim) { insAnim.t += rawDt; const s = Math.min(state.L + 0.3, insAnim.t * 7.5); setInsertion(s); contacts.forEach(c => { const sc = c.x - (state.L - Math.min(s, state.L)); if (sc >= 0 && !c.inP) { c.inP = 1; c.pop = 1; } }); if (s >= state.L + 0.3) { insAnim = null; contacts.forEach(c => c.inP = 0); window.dispatchEvent(new Event('cim:inserted')); } }
+  if (insAnim) { insAnim.t += rawDt; const s = Math.min(state.L + 0.3, insAnim.t * insAnim.speed); setInsertion(s); contacts.forEach(c => { const sc = c.x - (state.L - Math.min(s, state.L)); if (sc >= 0 && !c.inP) { c.inP = 1; c.pop = 1; } }); if (s >= state.L + 0.3) { insAnim = null; contacts.forEach(c => c.inP = 0); window.dispatchEvent(new Event('cim:inserted')); } }
+  if (unroll.run) { unroll.run.t += rawDt; const k = ease(Math.min(1, Math.max(0, (unroll.run.t - 0.15) / 1.6))); setUnroll(k); if (unroll.run.t > 2.4) { const d = unroll.run.done; unroll.run = null; d && d(); } }
   // firing sequence
   if (state.stage >= 2 && !insAnim) { fireT += dt; const per = state.stage === 3 ? 0.11 : 0.18; if (fireT > per) { fireT = 0; fireIdx = (fireIdx + 1) % Math.max(1, contacts.length); const c = contacts[fireIdx]; if (c) c.fire = 1; } }
   const hs = 2.4 / state.lam; // halo size follows the decay length 1/lambda
@@ -413,5 +469,5 @@ export async function start() {
   await loadHead();
   goStage(0, true);
   loop();
-  window.__hero = { THREE, camera, controls, state, goStage, contacts: () => contacts, renderer, ear, coch, EAR, headGroup, tw: () => tw, setTw: v => { tw = v; } };
+  window.__hero = { tiltState: () => ({ on: tilt.on, seen: !!tilt.seen, x: +tilt.x.toFixed(3), tx: +tilt.tx.toFixed(3) }), THREE, camera, controls, state, goStage, contacts: () => contacts, renderer, ear, coch, EAR, headGroup, tw: () => tw, setTw: v => { tw = v; } };
 }
