@@ -91,6 +91,7 @@ function holo(color, opacity, extra = {}) {
         float cut=uCutGlow*smoothstep(2.2,0.0,abs(dot(uCut.xyz,vW)+uCut.w));
         vec3 col=uColor*(0.05+0.9*fr+0.05*scan+0.45*band+uShade*0.55*pow(lam,1.6))+vec3(0.75,1.0,1.0)*cut*1.2;
         float a=uOpacity*(0.015+0.75*fr+0.03*scan+0.2*band+uShade*0.35*pow(lam,1.6))+cut*0.8*uOpacity;
+        a*=smoothstep(-168.0,-115.0,vW.y);
         gl_FragColor=vec4(col,clamp(a,0.0,1.0));
       }`,
     transparent: true, depthWrite: false, depthTest: extra.depthTest ?? true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clipping: true,
@@ -111,16 +112,19 @@ async function loadHead() {
   const off = 8 + nv * 6; const idx = nv < 65536 ? new Uint16Array(buf, off, nf * 3) : new Uint32Array(buf, off, nf * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
+  const gf = g.toNonIndexed(); gf.computeVertexNormals();   // flat normals: a faceted, planar low-poly look
   // depth pre-pass: only the nearest skin surface glows, so the face reads clearly
-  const pre = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  const pre = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
   pre.renderOrder = -1; headGroup.add(pre);
-  const skin = new THREE.Mesh(g, holo('#35e0f0', 0.62, { shade: 1 })); headGroup.add(skin); holoMats.push(skin.material);
-  const skull = new THREE.Mesh(g, holo('#9fe9ff', 0.16)); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
+  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.62, { shade: 1.5 })); headGroup.add(skin); holoMats.push(skin.material);
+  const skull = new THREE.Mesh(gf, holo('#9fe9ff', 0.16)); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
   // point dust on the skin
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
+  headEdges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 1), new THREE.LineBasicMaterial({ color: 0x8ff7ff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
+  headGroup.add(headEdges);
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 1.7, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
   headGroup.add(pts); headDots = pts;
 }
-let headDots;
+let headDots, headEdges;
 
 /* brain: displaced ellipsoid with gyri, two hemispheres */
 function brain() {
@@ -229,7 +233,18 @@ export function startUnroll(done) {
   const far = controls.target.clone().add(camera.position.clone().sub(controls.target).normalize().multiplyScalar(camera.aspect < 1 ? 64 : 36));
   tw = { t: 0, dur: 1.8, p0: camera.position.clone(), t0: controls.target.clone(), p1: far, t1: controls.target.clone(), S: STAGES[3] }; transitioning = true;
 }
-export function resetHero() { unroll.run = null; setUnroll(0); insAnim = null; setInsertion(state.L + 0.3); goStage(0); }
+export function unrollOn() {
+  if (unroll.run || unroll.u > 0.5 || unroll.pend) return;
+  unroll.back = null; unroll.prev = state.stage;
+  if (state.stage !== 3) { goStage(3); unroll.pend = true; } else startUnroll();
+}
+export function unrollOff(animate) {
+  unroll.pend = false;
+  const prev = unroll.prev ?? 0;
+  if (animate && (unroll.u > 0 || unroll.run)) { unroll.run = null; unroll.back = { t: 0, from: unroll.u, prev }; }
+  else { unroll.run = null; unroll.back = null; setUnroll(0); goStage(prev, true); }
+}
+export function resetHero() { unroll.run = null; unroll.back = null; unroll.pend = false; setUnroll(0); insAnim = null; setInsertion(state.L + 0.3); goStage(0); }
 export const isUnrolled = () => unroll.u > 0.5;
 function setInsertion(s) {                              // s: how far the tip has gone in (mm along the duct)
   const t0 = thAt(-2.2), t1 = thAt(state.L + 0.3); const thTip = thAt(Math.min(s, state.L + 0.3));
@@ -367,7 +382,7 @@ export function goStage(i, instant = false) {
   else { tgt = EAR.clone().add(new THREE.Vector3(0, -1.6, 0)); pos = cochView(19).add(new THREE.Vector3(0, -1.6, 0)); }
   controls.autoRotate = S.auto; controls.minDistance = 0.01; controls.maxDistance = 1e5;
   cutTarget = S.cut;
-  if (unroll.u > 0 || unroll.run) { unroll.run = null; setUnroll(0); }
+  if ((unroll.u > 0 || unroll.run) && !unroll.back) { unroll.run = null; setUnroll(0); }
   if (i === 2) { insAnim = null; setInsertion(0); }
   if (i === 3 && insertion < state.L) runInsertion(true);
   tw = { t: 0, dur: instant ? 0.001 : (i >= 2 && state.prev <= 1 ? 2.4 : 1.6), p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, S };
@@ -391,18 +406,24 @@ function applyTilt(lr, fb) {              // lr, fb: degrees of left/right and f
 }
 function onOrient(e) { if (e.beta == null || e.gamma == null) return; tilt.gotOrient = true; const a = screenAngle(); let lr = e.gamma, fb = e.beta; if (a === 90) { lr = e.beta; fb = -e.gamma; } else if (a === -90 || a === 270) { lr = -e.beta; fb = e.gamma; } applyTilt(lr, fb); }
 function onMotion(e) { if (tilt.gotOrient) return; const g = e.accelerationIncludingGravity; if (!g || g.x == null) return; const lr = Math.atan2(g.x, Math.hypot(g.y, g.z)) * 180 / Math.PI * -1, fb = Math.atan2(g.y, g.z) * 180 / Math.PI; applyTilt(lr, fb); }
+function tryGenericSensor() {
+  if (tilt.gs) return; const S = window.GravitySensor || window.Accelerometer; if (!S) return;
+  try { const g = new S({ frequency: 30 }); g.addEventListener('reading', () => { if (tilt.gotOrient || g.x == null) return; tilt.gsReads = (tilt.gsReads || 0) + 1; const lr = -Math.atan2(g.x, Math.hypot(g.y, g.z)) * 180 / Math.PI, fb = Math.atan2(g.y, g.z) * 180 / Math.PI; applyTilt(lr, fb); });
+    g.addEventListener('error', e => { tilt.sensorErr = (e.error && e.error.name) || 'error'; }); g.start(); tilt.gs = g; } catch (e) { tilt.sensorErr = e.name; }
+}
 export function enableTilt() {
   const asks = [];
   try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) asks.push(DeviceOrientationEvent.requestPermission()); } catch (e) {}
   try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) asks.push(DeviceMotionEvent.requestPermission()); } catch (e) {}
   // listen right away and judge by whether readings actually arrive (some browsers report 'denied' yet still send them)
-  if (!tilt.listening) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('devicemotion', onMotion); tilt.listening = true; }
+  if (!tilt.listening) { window.addEventListener('deviceorientation', onOrient); window.addEventListener('deviceorientationabsolute', onOrient); window.addEventListener('devicemotion', onMotion); tilt.listening = true; }
+  tryGenericSensor();
   tilt.on = true; tilt.base = null; tilt.seen = false;
   return Promise.allSettled(asks).then(rs => new Promise(res => setTimeout(() => {
     if (tilt.seen) return res('on');
     tilt.on = false; const denied = rs.length && !rs.some(r => r.status === 'fulfilled' && r.value === 'granted');
-    res(denied ? 'denied' : 'nosensor');
-  }, 1500)));
+    res(denied || /NotAllowed|Security/.test(tilt.sensorErr || '') ? 'denied' : 'nosensor');
+  }, 2000)));
 }
 export function disableTilt() { tilt.on = false; tilt.tx = tilt.ty = 0; }
 export function recenterTilt() { tilt.base = null; }
@@ -424,6 +445,7 @@ function loop() {
   // slice sweep
   cutNow += (cutTarget - cutNow) * Math.min(1, rawDt * 1.8);
   cutPlane.constant = cutNow; holoMats.forEach(m => m.uniforms.uCut.value.set(0, 0, -1, cutNow));
+  if (headEdges) headEdges.material.opacity = 0.24 * headFade;
   if (headDots) headDots.material.opacity = headFade * (0.08 + 0.22 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
   ear.visible = cutNow < 60 || state.stage >= 1; context.visible = state.stage <= 1; context2.visible = state.stage <= 1;
   const k3 = Math.min(1, rawDt * 3); if (unroll.u === 0) bone.opacity += ((state.stage === 3 ? 0.07 : 0.3) - bone.opacity) * k3; if (unroll.u === 0) duct.opacity += ((state.stage === 3 ? 0.1 : 0.38) - duct.opacity) * k3;
@@ -435,6 +457,8 @@ function loop() {
   }
   // insertion animation (game-like: contacts click in one by one)
   if (insAnim) { insAnim.t += rawDt; const s = Math.min(state.L + 0.3, insAnim.t * insAnim.speed); setInsertion(s); contacts.forEach(c => { const sc = c.x - (state.L - Math.min(s, state.L)); if (sc >= 0 && !c.inP) { c.inP = 1; c.pop = 1; } }); if (s >= state.L + 0.3) { insAnim = null; contacts.forEach(c => c.inP = 0); window.dispatchEvent(new Event('cim:inserted')); } }
+  if (unroll.pend && !tw) { unroll.pend = false; startUnroll(); }
+  if (unroll.back) { const b = unroll.back; b.t += rawDt; setUnroll(b.from * (1 - ease(Math.min(1, b.t / 1.1)))); if (b.t >= 1.1) { unroll.back = null; goStage(b.prev); } }
   if (unroll.run) { unroll.run.t += rawDt; const k = ease(Math.min(1, Math.max(0, (unroll.run.t - 0.15) / 1.6))); setUnroll(k); if (unroll.run.t > 2.4) { const d = unroll.run.done; unroll.run = null; d && d(); } }
   // firing sequence
   if (state.stage >= 2 && !insAnim) { fireT += dt; const per = state.stage === 3 ? 0.11 : 0.18; if (fireT > per) { fireT = 0; fireIdx = (fireIdx + 1) % Math.max(1, contacts.length); const c = contacts[fireIdx]; if (c) c.fire = 1; } }
@@ -469,5 +493,5 @@ export async function start() {
   await loadHead();
   goStage(0, true);
   loop();
-  window.__hero = { tiltState: () => ({ on: tilt.on, seen: !!tilt.seen, x: +tilt.x.toFixed(3), tx: +tilt.tx.toFixed(3) }), THREE, camera, controls, state, goStage, contacts: () => contacts, renderer, ear, coch, EAR, headGroup, tw: () => tw, setTw: v => { tw = v; } };
+  window.__hero = { isUnrolled: () => unroll.u > 0.5, tiltState: () => ({ on: tilt.on, seen: !!tilt.seen, x: +tilt.x.toFixed(3), tx: +tilt.tx.toFixed(3) }), THREE, camera, controls, state, goStage, contacts: () => contacts, renderer, ear, coch, EAR, headGroup, tw: () => tw, setTw: v => { tw = v; } };
 }

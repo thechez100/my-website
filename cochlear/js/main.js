@@ -43,8 +43,8 @@ if ('DeviceOrientationEvent' in window && isTouch) {
     if (b.classList.contains('on')) { H.disableTilt(); b.classList.remove('on'); toast('Tilt off'); return; }
     H.enableTilt().then(r => {   // called straight from the tap so iPhone shows its motion prompt
       if (r === 'on') { b.classList.add('on'); toast('Tilt on · lean your phone to look around'); }
-      else if (r === 'denied') toast('Motion access was blocked. Reload the page and tap Allow.');
-      else toast('No motion sensor reported. Try again after moving the phone.');
+      else if (r === 'denied') toast(isIOS ? 'Motion access was declined. Reload, tap Tilt, then Allow.' : 'Motion sensors are blocked for this site. Tap ⓘ by the address → Permissions → Motion sensors → Allow, then tap Tilt.', 6000);
+      else toast(isIOS ? 'No motion readings yet. Tap Tilt again and choose Allow.' : 'No motion readings. In Chrome: ⓘ by the address → Permissions → Motion sensors → Allow.', 6000);
     });
   };
 }
@@ -59,24 +59,28 @@ const btn = $('#btnBegin'); btn.disabled = true; btn.textContent = 'Loading…';
 H.start().then(() => { fill.style.width = '100%'; btn.disabled = false; btn.textContent = 'Tap to begin'; syncHud(H.state); })
   .catch(err => { console.error(err); btn.disabled = false; btn.textContent = 'Continue'; $('#intro .hint').textContent = '3D could not start on this device. The math below still works.'; });
 btn.onclick = async () => {
-  $('#intro').classList.add('gone');
+  $('#intro').classList.add('gone'); started = true;
   if (fsOK && isTouch && !isIOS) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   setTimeout(() => H.goStage(0), 50);
 };
 
 /* toast */
-let tt; function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+let tt; function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 
-/* "The math" button: unroll the array into the straight 1-D model, then glide down to the equations */
-let unrolling = false;
-$('#scrollCue').onclick = e => {
-  e.preventDefault(); if (unrolling) return; unrolling = true;
-  const go = () => { $('#hero').classList.add('unrolling'); H.startUnroll(() => { document.querySelector('#math').scrollIntoView({ behavior: 'smooth' }); setTimeout(() => { $('#hero').classList.remove('unrolling'); unrolling = false; }, 900); }); };
-  if (H.state.stage !== 3) { H.goStage(3); setTimeout(go, 1900); } else go();
-};
-/* back to the top: spinning head again */
-document.querySelector('.back').onclick = e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); H.resetHero(); };
-new IntersectionObserver(es => { if (es[0].intersectionRatio > 0.6 && H.isUnrolled() && !unrolling) H.resetHero(); }, { threshold: [0.6] }).observe($('#hero'));
+/* Scroll-driven unroll: the 3D view stays pinned while you scroll the first screen-length.
+   Scrolling down unrolls the array into the 1-D model and holds it; scrolling back to the top rolls it back up. */
+const pin = $('#heroPin'), hero = $('#hero'); let mode = 'rolled', homing = false, started = false;
+function onScroll() {
+  const r = pin.getBoundingClientRect(), zone = Math.max(1, r.height - innerHeight), p = -r.top / zone, hb = hero.getBoundingClientRect().bottom;
+  if (homing) { if (scrollY < 4) { homing = false; mode = 'rolled'; hero.classList.remove('unrolling'); H.resetHero(); } return; }
+  if (!started) return;
+  const inZone = p > 0.04 && hb > innerHeight * 0.3;
+  if (inZone && mode !== 'unrolled') { mode = 'unrolled'; hero.classList.add('unrolling'); H.unrollOn(); }
+  else if (!inZone && mode === 'unrolled') { mode = 'rolled'; hero.classList.remove('unrolling'); H.unrollOff(p <= 0.04); }
+}
+let sq = 0; addEventListener('scroll', () => { if (!sq) sq = requestAnimationFrame(() => { sq = 0; onScroll(); }); }, { passive: true });
+$('#scrollCue').onclick = e => { e.preventDefault(); const r = pin.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + (r.height - innerHeight) * 0.3, behavior: 'smooth' }); };
+document.querySelector('.back').onclick = e => { e.preventDefault(); homing = true; hero.classList.remove('unrolling'); H.resetHero(); scrollTo({ top: 0, behavior: 'smooth' }); };
 
 /* math sections */
 const boot = () => buildModels($('#models'));

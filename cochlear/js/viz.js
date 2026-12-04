@@ -387,7 +387,7 @@ function mount(root, m, idx) {
   try { katex.render(m.tex, eq, { displayMode: true, trust: c => c.command === '\\htmlClass', strict: false, throwOnError: false }); } catch (e) { eq.textContent = m.tex; }
   const cv = card.querySelector('.cv'), canvas = cv.querySelector('canvas'), g = canvas.getContext('2d');
   const ft = g.fillText.bind(g), mt = g.measureText.bind(g); g.fillText = (t, x, y, w) => ft(uni(t), x, y, w); g.measureText = t => mt(uni(t));
-  let fitQ = 0; const fit = () => { eq.style.fontSize = ''; const bs = eq.querySelectorAll('.katex-html > .base'); if (!bs.length) return; let need = 0; bs.forEach(b => need += b.getBoundingClientRect().width); need *= 1.04; const have = eq.clientWidth - 14; if (need > have) eq.style.fontSize = Math.max(0.6, have / need) * 1.12 + 'rem'; };
+  let fitQ = 0; const fit = () => { eq.style.fontSize = ''; const bs = eq.querySelectorAll('.katex-html > .base'); if (!bs.length) return; let need = 0; bs.forEach(b => need += b.getBoundingClientRect().width); need *= 1.1; const have = eq.clientWidth - 14; if (need > have) eq.style.fontSize = Math.max(0.6, have / need) * 1.12 + 'rem'; };
   const refit = () => { if (fitQ) return; fitQ = requestAnimationFrame(() => { fitQ = 0; fit(); }); };
   new ResizeObserver(() => refit()).observe(eq); if (document.fonts) document.fonts.ready.then(refit); window.addEventListener('load', refit); setTimeout(refit, 800);
   const ro = card.querySelector('.ro'), sl = card.querySelector('.sl'); const inputs = {};

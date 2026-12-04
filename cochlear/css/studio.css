@@ -13,7 +13,8 @@ button{font:inherit;color:inherit}
 .kick{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--cy);margin:0 0 .4rem}
 
 /* ---------- hero ---------- */
-#hero{position:relative;height:100vh;height:100svh;min-height:480px;overflow:hidden;
+#heroPin{position:relative;height:220vh;height:calc(220svh)}
+#hero{position:sticky;top:0;height:100vh;height:100svh;min-height:480px;overflow:hidden;
   background:radial-gradient(120% 80% at 50% 35%,#0b1a2a 0%,#040912 55%,#02050a 100%)}
 #hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
   background:linear-gradient(rgba(53,224,240,.05) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(53,224,240,.05) 1px,transparent 1px) 0 0/44px 44px;
@@ -69,9 +70,11 @@ button{font:inherit;color:inherit}
 .hud-bottom,.scroll-cue{transition:opacity .5s,transform .5s}
 #hero.unrolling .hud-bottom{opacity:0;transform:translate(-50%,20px);pointer-events:none}
 #hero.unrolling .scroll-cue{opacity:0}
-.unroll-cap{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);opacity:0;transition:opacity .6s .9s;pointer-events:none;
+.unroll-cap{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);opacity:0;transition:opacity .6s 1.2s;pointer-events:none;
   font-family:var(--mono);font-size:.8rem;color:#dff9ff;white-space:nowrap;background:rgba(4,10,18,.8);border:1px solid var(--line);padding:8px 14px;border-radius:999px}
 .unroll-cap b{color:var(--au);font-weight:600}
+.unroll-cap small{display:block;text-align:center;margin-top:3px;font-size:.66rem;color:var(--mute);animation:bob 1.8s ease-in-out infinite}
+.unroll-cap{border-radius:16px!important;text-align:center}
 #hero.unrolling .unroll-cap{opacity:1}
 #toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translate(-50%,-8px);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;z-index:4;
   font-family:var(--mono);font-size:.74rem;color:var(--ink);background:rgba(4,10,18,.88);border:1px solid var(--cy);padding:8px 14px;border-radius:999px;max-width:calc(100% - 32px);text-align:center}
