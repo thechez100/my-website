@@ -65,22 +65,22 @@ new ResizeObserver(resize).observe(wrap);
 const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 140);   // keeps z <= constant
 function holo(color, opacity, extra = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uTime: { value: 0 }, uCut: { value: new THREE.Vector4(0, 0, -1, 140) }, uCutGlow: { value: 1 }, uScan: { value: extra.scan ?? 1 }, uShade: { value: extra.shade ?? 0 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity }, uTime: { value: 0 }, uCut: { value: new THREE.Vector4(0, 0, -1, 140) }, uCutGlow: { value: 1 }, uScan: { value: extra.scan ?? 1 }, uShade: { value: extra.shade ?? 0 }, uBack: { value: extra.back ?? 1 }, uFade: { value: new THREE.Vector2(...(extra.fade ?? [0, 0])) } },
     vertexShader: `
       #include <common>
       #include <clipping_planes_pars_vertex>
-      varying vec3 vN; varying vec3 vW; varying vec3 vV;
+      varying vec3 vN; varying vec3 vW; varying vec3 vV; varying float vLY;
       void main(){
         #include <begin_vertex>
         #include <project_vertex>
         #include <clipping_planes_vertex>
-        vN = normalize(normalMatrix*normal); vW = (modelMatrix*vec4(position,1.)).xyz; vV = -mvPosition.xyz;
+        vN = normalize(normalMatrix*normal); vW = (modelMatrix*vec4(position,1.)).xyz; vV = -mvPosition.xyz; vLY = position.y;
       }`,
     fragmentShader: `
       #include <common>
       #include <clipping_planes_pars_fragment>
-      uniform vec3 uColor; uniform float uOpacity, uTime, uCutGlow, uScan, uShade; uniform vec4 uCut;
-      varying vec3 vN; varying vec3 vW; varying vec3 vV;
+      uniform vec3 uColor; uniform float uOpacity, uTime, uCutGlow, uScan, uShade, uBack; uniform vec4 uCut; uniform vec2 uFade;
+      varying vec3 vN; varying vec3 vW; varying vec3 vV; varying float vLY;
       void main(){
         #include <clipping_planes_fragment>
         vec3 n=normalize(vN), v=normalize(vV);
@@ -91,7 +91,9 @@ function holo(color, opacity, extra = {}) {
         float cut=uCutGlow*smoothstep(2.2,0.0,abs(dot(uCut.xyz,vW)+uCut.w));
         vec3 col=uColor*(0.05+0.9*fr+0.05*scan+0.45*band+uShade*0.55*pow(lam,1.6))+vec3(0.75,1.0,1.0)*cut*1.2;
         float a=uOpacity*(0.015+0.75*fr+0.03*scan+0.2*band+uShade*0.35*pow(lam,1.6))+cut*0.8*uOpacity;
-        gl_FragColor=vec4(col,clamp(a,0.0,1.0));
+        float bk=gl_FrontFacing?1.0:uBack;   // far side of a see-through shell reads dimmer
+        if(uFade.x>uFade.y) bk*=smoothstep(uFade.y,uFade.x,vLY);   // bust: fade to black below the shoulders
+        gl_FragColor=vec4(col*bk,clamp(a*bk,0.0,1.0));
       }`,
     transparent: true, depthWrite: false, depthTest: extra.depthTest ?? true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clipping: true,
     clippingPlanes: extra.clip === false ? [] : [cutPlane],
@@ -104,25 +106,110 @@ const holoMats = []; let headFade = 1;
 const world = new THREE.Group(); scene.add(world);
 const headGroup = new THREE.Group(); world.add(headGroup);
 async function loadHead() {
-  const buf = await (await fetch(/[?&]head=blender/.test(location.search) ? 'assets/head_blender.bin' : 'assets/head.bin')).arrayBuffer();
+  // default: sculpted bust (Blender, fitted to the clay reference); ?head=old or ?head=blender for earlier meshes
+  const hq = (location.search.match(/[?&]head=(\w+)/) || [])[1];
+  const buf = await (await fetch(hq === 'blender' ? 'assets/head_blender.bin' : hq === 'old' ? 'assets/head.bin' : 'assets/head_bust.bin?v=5')).arrayBuffer();
   const dv = new DataView(buf); const nv = dv.getUint32(0, true), nf = dv.getUint32(4, true);
   const q = new Int16Array(buf, 8, nv * 3); const pos = new Float32Array(nv * 3);
   for (let i = 0; i < pos.length; i++) pos[i] = q[i] / 20;
   const off = 8 + nv * 6; const idx = nv < 65536 ? new Uint16Array(buf, off, nf * 3) : new Uint32Array(buf, off, nf * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
+  const bust = hq !== 'blender' && hq !== 'old';
+  if (bust) smoothNormals(g, idx, 2);   // decimated triangles are uneven: soften normal noise so the rim glow reads clean
   const gf = g;
-  // depth pre-pass: only the nearest skin surface glows, so the face reads clearly
-  const pre = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
-  pre.renderOrder = -1; headGroup.add(pre);
-  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.62, { shade: 1 })); headGroup.add(skin); holoMats.push(skin.material);
-  const skull = new THREE.Mesh(gf, holo('#9fe9ff', 0.16)); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
-  // point dust on the skin
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
+  if (!bust) {
+    // depth pre-pass: only the nearest skin surface glows, so the face reads clearly
+    const pre = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+    pre.renderOrder = -1; headGroup.add(pre);
+  }
+  // bust: see-through shell, the far side drawn at BACK strength so depth reads at a glance
+  const fade = bust ? FADE : undefined;
+  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.62, { shade: 1, back: bust ? BACK : 1, fade })); headGroup.add(skin); holoMats.push(skin.material);
+  const skull = new THREE.Mesh(gf, holo('#9fe9ff', 0.16, { back: bust ? BACK : 1, fade })); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
+  if (bust) bustBackMats.push(skin.material, skull.material);
+  // point dust on the skin. Bust: dots where the surface crosses a regular 3D grid (the same lattice
+  // look as the marching-cubes head), with far-side dots dimmed; old meshes: one dot per vertex as before
+  let pts;
+  if (bust) {
+    pts = new THREE.Points(latticeDots(pos, idx, 2.6), new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(0x9ff6ff) }, uOpacity: { value: 0.3 }, uBack: { value: BACK }, uSize: { value: 0.9 }, uScale: { value: 400 }, uFade: { value: new THREE.Vector2(...FADE) } },
+      vertexShader: `
+        #include <common>
+        #include <clipping_planes_pars_vertex>
+        uniform float uSize, uScale; uniform vec2 uFade; varying float vFace, vFade;
+        void main(){
+          #include <begin_vertex>
+          #include <project_vertex>
+          #include <clipping_planes_vertex>
+          vFace = dot(normalize(normalMatrix*normal), normalize(-mvPosition.xyz));
+          vFade = smoothstep(uFade.y, uFade.x, position.y);
+          gl_PointSize = uSize*(uScale/-mvPosition.z);
+        }`,
+      fragmentShader: `
+        #include <common>
+        #include <clipping_planes_pars_fragment>
+        uniform vec3 uColor; uniform float uOpacity, uBack; varying float vFace, vFade;
+        void main(){
+          #include <clipping_planes_fragment>
+          gl_FragColor = vec4(uColor, uOpacity*vFade*(vFace >= 0.0 ? 1.0 : uBack));
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, clipping: true, clippingPlanes: [cutPlane],
+    }));
+  } else {
+    pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
+  }
   headGroup.add(pts); headDots = pts;
+  // the bust skull is shallower front-to-back than the old head: keep the brain inside it
+  if (bust) { brainMesh.scale.setScalar(0.86); brainMesh.position.set(0, 34, -10); }
 }
-let headDots;
-
+let headDots; const BACK = 0.3, bustBackMats = [];
+const FADE = [-165, -250];   // bust model-space y (mm): fully visible above the first value, gone by the second
+// dots where the surface crosses the lines of a regular grid (spacing h, mm), like marching-cubes vertices
+function latticeDots(pos, idx, h) {
+  const P = [], N = [];
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (let t = 0; t < idx.length; t += 3) {
+    A.fromArray(pos, idx[t] * 3); B.fromArray(pos, idx[t + 1] * 3); C.fromArray(pos, idx[t + 2] * 3);
+    n.crossVectors(e1.subVectors(B, A), e2.subVectors(C, A));
+    const nl = n.length(); if (nl < 1e-9) continue;
+    const a = [A.x, A.y, A.z], b = [B.x, B.y, B.z], c = [C.x, C.y, C.z];
+    for (let k = 0; k < 3; k++) {                  // grid lines parallel to axis k
+      const i = (k + 1) % 3, j = (k + 2) % 3;
+      const d = (b[i] - a[i]) * (c[j] - a[j]) - (c[i] - a[i]) * (b[j] - a[j]);
+      if (Math.abs(d) < 1e-9) continue;
+      const i0 = Math.ceil(Math.min(a[i], b[i], c[i]) / h), i1 = Math.floor(Math.max(a[i], b[i], c[i]) / h);
+      const j0 = Math.ceil(Math.min(a[j], b[j], c[j]) / h), j1 = Math.floor(Math.max(a[j], b[j], c[j]) / h);
+      for (let gi = i0; gi <= i1; gi++) for (let gj = j0; gj <= j1; gj++) {
+        const pi = gi * h, pj = gj * h;
+        const u = ((pi - a[i]) * (c[j] - a[j]) - (c[i] - a[i]) * (pj - a[j])) / d;
+        const v = ((b[i] - a[i]) * (pj - a[j]) - (pi - a[i]) * (b[j] - a[j])) / d;
+        if (u < 0 || v < 0 || u + v >= 1) continue;   // half-open: a line through a shared edge counts once
+        const p = [0, 0, 0]; p[i] = pi; p[j] = pj; p[k] = a[k] + u * (b[k] - a[k]) + v * (c[k] - a[k]);
+        P.push(p[0], p[1], p[2]); N.push(n.x / nl, n.y / nl, n.z / nl);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  return g;
+}
+// average each vertex normal with its triangle neighbours (iters passes)
+function smoothNormals(g, idx, iters) {
+  const n = g.attributes.normal.array, nv = n.length / 3;
+  for (let it = 0; it < iters; it++) {
+    const acc = new Float32Array(n.length);
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      for (let k = 0; k < 3; k++) { const s = n[a + k] + n[b + k] + n[c + k]; acc[a + k] += s; acc[b + k] += s; acc[c + k] += s; }
+    }
+    for (let i = 0; i < nv; i++) {
+      const x = acc[3 * i], y = acc[3 * i + 1], z = acc[3 * i + 2], l = Math.hypot(x, y, z) || 1;
+      n[3 * i] = x / l; n[3 * i + 1] = y / l; n[3 * i + 2] = z / l;
+    }
+  }
+  g.attributes.normal.needsUpdate = true;
+}
 /* brain: displaced ellipsoid with gyri, two hemispheres */
 function brain() {
   const g = new THREE.SphereGeometry(1, 120, 80); const p = g.attributes.position; const v = new THREE.Vector3();
@@ -136,7 +223,7 @@ function brain() {
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, holo('#b78cff', 0.32)); m.position.set(0, 34, -14); holoMats.push(m.material); return m;
 }
-headGroup.add(brain());
+const brainMesh = brain(); headGroup.add(brainMesh);
 
 /* ---------------- inner ear + implant (true scale, mm) ---------------- */
 const EAR = new THREE.Vector3(38, -16, -9);             // cochlea centre (right ear)
@@ -430,7 +517,16 @@ function loop() {
   // slice sweep
   cutNow += (cutTarget - cutNow) * Math.min(1, rawDt * 1.8);
   cutPlane.constant = cutNow; holoMats.forEach(m => m.uniforms.uCut.value.set(0, 0, -1, cutNow));
-  if (headDots) headDots.material.opacity = headFade * (0.08 + 0.22 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
+  if (headDots) {
+    headDots.material.opacity = headFade * (0.08 + 0.22 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
+    const u = headDots.material.uniforms;   // bust dot shader: same opacity, sized like PointsMaterial
+    if (u) {
+      u.uOpacity.value = headDots.material.opacity; u.uScale.value = renderer.domElement.height / 2;
+      // far side dimmed only while the head is whole; fades out as the slice opens (stage 02 looks into the back half)
+      const whole = Math.min(1, Math.max(0, (cutNow - 20) / 100)), back = 1 - (1 - BACK) * whole;
+      u.uBack.value = back; bustBackMats.forEach(m => { m.uniforms.uBack.value = back; });
+    }
+  }
   ear.visible = cutNow < 60 || state.stage >= 1; context.visible = state.stage <= 1; context2.visible = state.stage <= 1;
   const k3 = Math.min(1, rawDt * 3); if (unroll.u === 0) bone.opacity += ((state.stage === 3 ? 0.07 : 0.3) - bone.opacity) * k3; if (unroll.u === 0) duct.opacity += ((state.stage === 3 ? 0.1 : 0.38) - duct.opacity) * k3;
   // camera tween
