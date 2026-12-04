@@ -144,7 +144,12 @@ const MODELS = [
     g.restore();
     for (let i = 0; i < N; i++) { const xi = i * d, t0 = ph - (i / N) * per * .55, act = t0 > 0 && t0 < .25 ? 1 - t0 / .25 : 0; dot(g, f.X(xi), f.Y(0), 3 + 2 * act, act > .1 ? '#e8fdff' : C.cy, 1.4 + 2 * act); }
     // weakest point
+    // S_N is mirror-symmetric, so the left and right dips are equal up to rounding noise. Treat near-ties as ties and stick with
+    // the previous pick (else the leftmost), so the arrow only moves when the weakest point really moves.
     let km = 0; pts.forEach((p, k) => { if (p[2] < pts[km][2]) km = k; });
+    const tie = pts[km][2] + 1e-6 * Math.max(1, pts[km][2]);
+    if (S.km != null && S.km < pts.length && pts[S.km][2] <= tie) km = S.km; else km = pts.findIndex(p => p[2] <= tie);
+    S.km = km;
     const ok = pts[km][2] >= P.Smin; const [mx, my] = pts[km];
     g.fillStyle = ok ? C.gr : C.rd; g.beginPath(); g.moveTo(mx, my + 5); g.lineTo(mx - 6, my + 15); g.lineTo(mx + 6, my + 15); g.fill();
     if (widest[1] - widest[0] > 6) { const k = (widest[0] + widest[1]) >> 1; pill(g, pts[k][0], f.Y(P.Smin) + 26, 'DEAD ZONE', C.rd); }

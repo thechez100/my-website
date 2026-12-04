@@ -1,5 +1,5 @@
-import * as H from './hero.js?v=8';
-import { buildModels } from './viz.js';
+import * as H from './hero.js?v=9';
+import { buildModels } from './viz.js?v=9';
 
 const $ = s => document.querySelector(s);
 const isTouch = matchMedia('(pointer: coarse)').matches;
