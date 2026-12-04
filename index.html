@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Elias Chi-Tovar</title>
-  <meta name="description" content="Elias Chi-Tovar: biomedical engineering student at the University of Utah, building toward neurotech. Projects, skills and a Tree of Knowledge.">
-  <meta property="og:title" content="Elias Chi-Tovar">
-  <meta property="og:description" content="Biomedical engineering student building toward neurotech. Projects, tools and a Tree of Knowledge.">
+  <title>Elias Ki'ol Chi-Tovar</title>
+  <meta name="description" content="Elias Ki'ol Chi-Tovar: biomedical engineering student at the University of Utah, building toward neurotech. Tree of Knowledge, projects and skills.">
+  <meta property="og:title" content="Elias Ki'ol Chi-Tovar">
+  <meta property="og:description" content="Biomedical engineering student building toward neurotech. Tree of Knowledge, projects and tools.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌳</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,43 +18,46 @@
     <div class="wrap">
       <a class="brand" href="#">Elias Chi-Tovar</a>
       <nav>
-        <a href="#tree-section">Tree</a>
+        <a href="#intro">About</a>
         <a href="#projects">Projects</a>
-        <a href="#about">About</a>
-        <a href="typing/">Typing</a>
+        <a href="typing/">Typing Quest</a>
+        <a class="cta" href="https://www.linkedin.com/in/elias-chi-tovar/" target="_blank" rel="noopener">LinkedIn ↗</a>
       </nav>
     </div>
   </header>
 
+  <div class="tree-full" id="tree-section">
+    <iframe src="knowledge-tree.html" title="Interactive Tree of Knowledge"></iframe>
+    <a class="scroll-cue" href="#intro">Explore the site ↓</a>
+  </div>
+
   <main class="wrap">
-    <section class="hero">
+    <section class="hero" id="intro">
+      <p class="kicker">Biomedical engineering · neurotech</p>
       <h1>Elias Ki'ol Chi-Tovar</h1>
       <p class="tag">Biomedical engineering student at the University of Utah, building toward neurotech. I learn by making things, and this is where I keep them.</p>
       <div class="chips">
-        <!-- LINKEDIN: replace the href below with your profile URL, e.g. https://www.linkedin.com/in/your-name -->
-        <a class="chip placeholder" id="linkedin-link" href="#" title="Add your LinkedIn URL in index.html">LinkedIn (link coming)</a>
+        <a class="chip" href="https://www.linkedin.com/in/elias-chi-tovar/" target="_blank" rel="noopener">LinkedIn</a>
         <a class="chip" href="https://github.com/thechez100" target="_blank" rel="noopener">GitHub</a>
+        <a class="chip" href="mailto:elias.k.chitovar@gmail.com">Email</a>
         <span class="chip">Salt Lake City, UT</span>
         <span class="chip">English · Español · 日本語 · Français</span>
       </div>
     </section>
 
-    <section id="tree-section">
-      <h2>Tree of Knowledge</h2>
-      <p class="lede">An interactive exploration of my learning journey, interests, and projects.</p>
-      <div class="tree-card">
-        <iframe src="knowledge-tree.html" style="width: 100%; height: 800px; border: none; border-radius: 14px; background: var(--surface);" title="Interactive Tree of Knowledge"></iframe>
-      </div>
-    </section>
-
-    <section id="projects">
+    <section id="projects" class="reveal">
       <h2>Projects</h2>
       <p class="lede">Things I've built or set up, most recent first.</p>
       <div class="cards">
         <a class="card" href="typing/">
-          <div class="meta">Tool · Works offline</div>
-          <h3>Typing trainer</h3>
-          <p>A small typing game for speed, accuracy, numbers and the symbols code uses. Tracks your weakest keys and drills them.</p>
+          <div class="meta">Game · Works offline</div>
+          <h3>Typing Quest</h3>
+          <p>Level up a pixel wizard by typing. Trains speed, accuracy, numbers and the symbols code uses, and drills your weakest keys.</p>
+        </a>
+        <a class="card" href="knowledge-tree.html">
+          <div class="meta">Interactive explorer</div>
+          <h3>Tree of Knowledge</h3>
+          <p>A living map of what I'm learning. Open it full screen.</p>
         </a>
         <a class="card" href="projects/youtube-adblock/">
           <div class="meta">Chrome extension</div>
@@ -64,15 +69,10 @@
           <h3>Reverse Engineer Anything kit</h3>
           <p>One-command Windows setup and quest prompts for using Claude Code to see how websites really work.</p>
         </a>
-        <a class="card" href="knowledge-tree.html">
-          <div class="meta">Interactive explorer</div>
-          <h3>Knowledge Tree</h3>
-          <p>An interactive visual map of my learning journey, projects, and areas of expertise. Built with Claude AI.</p>
-        </a>
       </div>
     </section>
 
-    <section id="about">
+    <section id="about" class="reveal">
       <h2>About</h2>
       <div class="about">
         <div>
@@ -92,7 +92,7 @@
           <dt>Languages</dt>
           <dd>Spanish (native) · English · Japanese (advanced) · French (intermediate)</dd>
           <dt>Contact</dt>
-          <dd><a href="mailto:elias.k.chitovar@gmail.com">elias.k.chitovar@gmail.com</a></dd>
+          <dd><a href="mailto:elias.k.chitovar@gmail.com">elias.k.chitovar@gmail.com</a> · <a href="https://www.linkedin.com/in/elias-chi-tovar/" target="_blank" rel="noopener">LinkedIn</a></dd>
         </dl>
       </div>
     </section>
@@ -102,6 +102,15 @@
     <div class="wrap">Built with plain HTML, CSS and JavaScript, with Claude as a pair programmer. Hosted on GitHub Pages.</div>
   </footer>
 
-  <!-- Tree visualization replaced with embedded knowledge-tree.html iframe -->
+  <script>
+    (function () {
+      var els = document.querySelectorAll(".reveal");
+      if (!("IntersectionObserver" in window)) { els.forEach(function (e) { e.classList.add("in"); }); return; }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
+      }, { threshold: 0.12 });
+      els.forEach(function (e) { io.observe(e); });
+    })();
+  </script>
 </body>
 </html>

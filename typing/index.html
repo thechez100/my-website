@@ -3,93 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Typing Quest · Elias Chi-Tovar</title>
+  <title>Typing Quest · Elias Ki'ol Chi-Tovar</title>
+  <!-- Everything is inline so this one file works offline: just open it from your computer. -->
   <style>
-    :root { --bg:#f7f6f2; --surface:#fff; --ink:#1d2320; --muted:#5d6762; --line:#e2e0d8; --accent:#2f7d5b; --soft:#e3f0e9; --bad:#c0392b; --badbg:#f7dcd8; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#121614; --surface:#1a201d; --ink:#e8ece9; --muted:#9aa59f; --line:#2a322e; --accent:#5cc493; --soft:#1f3329; --bad:#ff7b6b; --badbg:#3a1f1b; } }
+    :root { --bg:#04070d; --surface:#0a111c; --ink:#e6f1f7; --muted:#7f93a3; --line:rgba(53,224,240,.18); --accent:#35e0f0; --soft:rgba(53,224,240,.1); --gold:#ffcf5a; --bad:#ff6b7a; --badbg:rgba(255,107,122,.16); --mono:ui-monospace,"JetBrains Mono","Cascadia Code",Consolas,Menlo,monospace; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color-scheme: dark; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--ink); line-height:1.5; }
-    .wrap { max-width: 920px; margin:0 auto; padding: 24px 20px 60px; }
+    body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background: radial-gradient(900px 500px at 50% -10%, rgba(53,224,240,.08), transparent 70%), linear-gradient(rgba(53,224,240,.045) 1px, transparent 1px) 0 0/48px 48px, linear-gradient(90deg, rgba(53,224,240,.045) 1px, transparent 1px) 0 0/48px 48px; }
+    .wrap { max-width: 940px; margin:0 auto; padding: 24px 20px 60px; }
     a { color: var(--accent); }
-    h1 { margin: 8px 0 4px; }
+    .back { font-family:var(--mono); font-size:.85rem; text-decoration:none; color:var(--muted); }
+    .back:hover { color:var(--ink); }
+    h1 { margin: 10px 0 4px; font-size: clamp(1.8rem,4vw,2.6rem); background: linear-gradient(95deg,#fff,var(--accent) 65%,var(--gold) 125%); -webkit-background-clip:text; background-clip:text; color:transparent; }
     .sub { color: var(--muted); margin: 0 0 20px; }
 
-    .character-panel { display: flex; gap: 24px; margin-bottom: 24px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-    .character-sprite { width: 120px; height: 160px; border: 2px solid var(--line); border-radius: 8px; background: var(--soft); display: flex; align-items: center; justify-content: center; }
-    .character-info { flex: 1; }
-    .character-name { font-size: 1.3rem; font-weight: 700; margin: 0 0 8px; }
-    .character-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
-    .char-stat { font-size: 0.9rem; }
-    .char-stat b { color: var(--accent); }
-    .xp-bar { background: var(--line); border-radius: 4px; height: 8px; overflow: hidden; margin-top: 8px; }
-    .xp-fill { background: var(--accent); height: 100%; transition: width 0.3s; }
+    .hud { display:flex; gap:22px; align-items:stretch; background:linear-gradient(160deg,rgba(53,224,240,.06),var(--surface) 55%); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:18px; }
+    .stage { position:relative; flex:none; width:176px; border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding:14px 0 0; background:linear-gradient(#08121d,#0d1d2c 70%,#13293b); }
+    .stage::after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+    #hero { width:128px; height:160px; image-rendering:pixelated; filter:drop-shadow(0 0 var(--aura,0px) rgba(255,207,90,.85)); }
+    #hero.hop { animation: hop .14s ease-out; }
+    #hero.hurt { animation: hurt .22s linear; }
+    #hero.levelup { animation: levelup .9s ease-out; }
+    @keyframes hop { 40% { transform: translateY(-7px); } }
+    @keyframes hurt { 20%,60% { transform: translateX(-5px); filter:brightness(1.8) sepia(1) hue-rotate(310deg) saturate(4); } 40%,80% { transform: translateX(5px); } }
+    @keyframes levelup { 0% { transform:scale(1); } 30% { transform:scale(1.25) translateY(-10px); filter:brightness(2) drop-shadow(0 0 18px var(--gold)); } 100% { transform:scale(1); } }
+    .lvl-badge { position:absolute; top:8px; left:8px; z-index:1; font-family:var(--mono); font-size:.72rem; letter-spacing:.1em; color:var(--gold); border:1px solid rgba(255,207,90,.45); border-radius:6px; padding:1px 7px; background:rgba(0,0,0,.4); }
+    .info { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
+    .rank { font-family:var(--mono); font-size:.72rem; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); }
+    .title { font-size:1.5rem; font-weight:700; margin:2px 0 10px; }
+    .xp-bar { height:12px; border-radius:3px; background:rgba(255,255,255,.07); border:1px solid var(--line); overflow:hidden; }
+    .xp-fill { height:100%; width:0; background:repeating-linear-gradient(90deg,var(--accent) 0 8px,#1fb3c2 8px 10px); transition:width .4s; box-shadow:0 0 12px rgba(53,224,240,.6); }
+    .xp-text { font-family:var(--mono); font-size:.75rem; color:var(--muted); margin:4px 0 12px; }
+    .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .kpi { font-family:var(--mono); font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+    .kpi b { display:block; font-size:1.25rem; color:var(--ink); letter-spacing:0; }
+    .next { margin-top:12px; font-size:.85rem; color:var(--muted); }
+    .next b { color:var(--gold); font-weight:600; }
 
-    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px; }
+    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px; }
+    label { font-family:var(--mono); font-size:.78rem; color:var(--muted); display:flex; gap:8px; align-items:center; }
     select, button { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-    button.primary { background: var(--accent); color:#fff; border-color: var(--accent); font-weight:600; }
-    @media (prefers-color-scheme: dark) { button.primary { color:#0d1511; } }
+    select:focus-visible, button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color:#02121a; border-color: var(--accent); font-weight:700; }
+    .tip { color:var(--muted); font-size:.9rem; margin:0 0 14px; font-family:var(--mono); }
+    .tip::before { content:"TIP // "; color:var(--accent); }
 
-    .stats { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin-bottom:16px; }
+    .stats { display:grid; grid-template-columns: repeat(5,1fr); gap:10px; margin-bottom:14px; }
     .stat { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
-    .stat b { display:block; font-size:1.6rem; }
-    .stat span { color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; }
+    .stat b { display:block; font-size:1.55rem; font-family:var(--mono); }
+    .stat span { color:var(--muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; font-family:var(--mono); }
+    .stat.combo b { color:var(--gold); }
 
-    #prompt { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:22px; font: 1.5rem/2.2rem ui-monospace,Consolas,Menlo,monospace; min-height:130px; word-break: break-all; position:relative; cursor:text; }
+    #prompt { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:22px; font: 1.45rem/2.2rem var(--mono); min-height:130px; white-space:pre-wrap; overflow-wrap:anywhere; position:relative; cursor:text; transition:border-color .2s, box-shadow .2s; }
+    #prompt.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), 0 0 28px rgba(53,224,240,.15); }
     #prompt span { border-radius:4px; padding: 1px 0; }
     #prompt .ok { color: var(--accent); }
     #prompt .bad { color: var(--bad); background: var(--badbg); }
     #prompt .cur { background: var(--soft); outline: 2px solid var(--accent); }
     #hidden { position:absolute; opacity:0; pointer-events:none; }
-    .hint { color:var(--muted); font-size:.9rem; margin-top:10px; }
+    .hint { color:var(--muted); font-size:.88rem; margin-top:10px; }
 
     #result { display:none; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:16px; }
     #result h2 { margin:0 0 8px; }
     .keys { display:flex; flex-wrap:wrap; gap:6px; margin: 8px 0; }
-    .key { font: 1rem ui-monospace,Consolas,monospace; background:var(--badbg); color:var(--bad); border-radius:8px; padding:2px 10px; }
+    .key { font: 1rem var(--mono); background:var(--badbg); color:var(--bad); border-radius:8px; padding:2px 10px; }
     .best { color: var(--muted); font-size:.9rem; }
-    .xp-gain { font-weight: 700; color: var(--accent); }
+    .xp-gain { font-family:var(--mono); font-weight:700; color:var(--gold); }
 
-    @media (max-width:800px){
-      .character-panel { flex-direction: column; }
+    #toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%,30px); opacity:0; pointer-events:none; z-index:50; background:#0b1622; border:1px solid var(--gold); color:var(--ink); border-radius:12px; padding:12px 20px; font-family:var(--mono); font-size:.9rem; box-shadow:0 0 30px rgba(255,207,90,.25); transition:opacity .3s, transform .3s; text-align:center; max-width:90vw; }
+    #toast.show { opacity:1; transform:translate(-50%,0); }
+    #toast b { color:var(--gold); }
+
+    @media (max-width:760px){
+      .hud { flex-direction:column; }
+      .stage { width:100%; }
       .stats { grid-template-columns:repeat(2,1fr); }
-      #prompt { font-size:1.15rem; line-height:1.9rem; }
+      #prompt { font-size:1.1rem; line-height:1.9rem; }
     }
+    @media (prefers-reduced-motion: reduce) { #hero.hop, #hero.hurt, #hero.levelup { animation:none; } .xp-fill { transition:none; } }
   </style>
 </head>
 <body>
 <div class="wrap">
-  <a href="../">← Back to the tree</a>
+  <a class="back" href="../">&larr; Back to the site</a>
   <h1>Typing Quest</h1>
-  <p class="sub">Level up your typing skills. Train speed, accuracy, and the awkward characters code is full of. Works offline.</p>
+  <p class="sub">Type to level up your pixel wizard. Speed, accuracy, numbers and the awkward symbols code is full of. Works offline: save this file and open it in any browser.</p>
 
-  <div class="character-panel">
-    <div class="character-sprite" id="sprite"></div>
-    <div class="character-info">
-      <div class="character-name" id="charName">Novice Typist</div>
-      <div class="character-stats">
-        <div class="char-stat">Level: <b id="level">1</b></div>
-        <div class="char-stat">Words: <b id="totalWords">0</b></div>
-        <div class="char-stat">Accuracy: <b id="avgAcc">100%</b></div>
-        <div class="char-stat">Best WPM: <b id="bestWpm">0</b></div>
+  <div class="hud">
+    <div class="stage"><div class="lvl-badge">LV <span id="level">1</span></div><canvas id="hero" width="16" height="20" aria-label="Your pixel wizard"></canvas></div>
+    <div class="info">
+      <div class="rank">Rank</div>
+      <div class="title" id="title">Rookie Scribe</div>
+      <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+      <div class="xp-text"><span id="xpText">0 / 60</span> XP</div>
+      <div class="kpis">
+        <div class="kpi"><b id="totalWords">0</b>Words typed</div>
+        <div class="kpi"><b id="avgAcc">&ndash;</b>Avg accuracy</div>
+        <div class="kpi"><b id="bestWpm">0</b>Best WPM</div>
       </div>
-      <div>Experience</div>
-      <div class="xp-bar">
-        <div class="xp-fill" id="xpFill" style="width: 0%"></div>
-      </div>
-      <div style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;"><span id="xpText">0/100</span> XP</div>
+      <div class="next" id="next"></div>
     </div>
   </div>
 
   <div class="bar">
     <label>Mode
-      <select id="mode">
-        <option value="words">Words (speed)</option>
-        <option value="numbers">Numbers</option>
-        <option value="symbols">Symbols</option>
-        <option value="mixed">Mixed (words + numbers + symbols)</option>
-        <option value="code">Code snippets</option>
-        <option value="weak">My weak keys</option>
-      </select>
+      <select id="mode"></select>
     </label>
     <label>Length
       <select id="len"><option value="20">20 items</option><option value="40" selected>40 items</option><option value="80">80 items</option></select>
@@ -97,20 +116,23 @@
     <button class="primary" id="new">New round (Tab)</button>
     <button id="reset">Reset progress</button>
   </div>
+  <p class="tip" id="tip"></p>
 
   <div class="stats">
     <div class="stat"><b id="wpm">0</b><span>WPM</span></div>
     <div class="stat"><b id="acc">100%</b><span>Accuracy</span></div>
     <div class="stat"><b id="time">0.0s</b><span>Time</span></div>
     <div class="stat"><b id="err">0</b><span>Errors</span></div>
+    <div class="stat combo"><b id="combo">0</b><span>Combo</span></div>
   </div>
 
-  <div id="prompt" tabindex="0" aria-label="Typing area. Click and start typing."></div>
-  <input id="hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true">
-  <p class="hint">Click the box and start typing. Backspace works. <b>Tab</b> starts a new round, <b>Esc</b> restarts the same text. Errors stay counted even if you fix them.</p>
+  <div id="prompt" tabindex="0" aria-label="Typing area. Start typing."></div>
+  <input id="hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1">
+  <p class="hint">Just start typing. A wrong key does not move you forward, so find the right one. <b>Tab</b> starts a new round, <b>Esc</b> restarts the same text. Every miss is counted.</p>
 
   <div id="result"></div>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
@@ -125,82 +147,113 @@
     "$ ls -la | grep \".js\"","@media (max-width: 600px) {","color: #2f7d5b; margin: 0 auto;","while (!done) { step(); }","regex = /^[\\w.+-]+@\\w+\\.\\w{2,}$/;"
   ];
 
+  var MODES = [
+    { id: "words",   name: "Words (speed)",       unlock: 1, tip: "Eyes on the text, not the keys. Smooth beats fast: speed follows accuracy." },
+    { id: "numbers", name: "Numbers",             unlock: 2, tip: "Use the number row without looking. Anchor on F and J, reach up, then come home." },
+    { id: "symbols", name: "Symbols",             unlock: 3, tip: "Learn each symbol's finger. Shift with the hand opposite the key you are hitting." },
+    { id: "weak",    name: "My weak keys",        unlock: 4, tip: "This drills the keys you miss most. Slow down here; the combo will come back." },
+    { id: "mixed",   name: "Mixed (words + numbers + symbols)", unlock: 5, tip: "Real text jumps between letters, digits and symbols. Keep a steady rhythm." },
+    { id: "code",    name: "Code snippets",       unlock: 7, tip: "Brackets and quotes come in pairs. Type the pair, then fill the middle." }
+  ];
+  var UNLOCKS = [[2, "Numbers mode"], [3, "Symbols mode and a glowing staff"], [4, "Weak-keys drills"], [5, "Mixed mode and a wizard hat"], [7, "Code mode"], [8, "a cape"], [12, "a golden aura"], [16, "legend status"]];
+  var RANKS = [[1, "Rookie Scribe"], [3, "Staff Bearer"], [5, "Hat Wizard"], [8, "Caped Mage"], [12, "Archmage of Keys"], [16, "Legendary Typist"]];
+
   var PROGRESS_KEY = "typing-quest-progress";
   var STATS_KEY = "typing-trainer-v1";
-
-  function loadProgress() { try { return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || { level: 1, xp: 0, totalRounds: 0, totalAcc: 0 }; } catch (e) { return { level: 1, xp: 0, totalRounds: 0, totalAcc: 0 }; } }
-  function saveProgress(p) { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch (e) {} }
-  function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { miss: {}, seen: {}, best: {} }; } catch (e) { return { miss: {}, seen: {}, best: {} }; } }
-  function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) {} }
-
+  function blankProgress() { return { level: 1, xp: 0, rounds: 0, acc: 0, chars: 0, combo: 0 }; }
+  function loadProgress() { try { var p = JSON.parse(localStorage.getItem(PROGRESS_KEY)); return p && p.level ? Object.assign(blankProgress(), p) : blankProgress(); } catch (e) { return blankProgress(); } }
+  function saveProgress() { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e) {} }
+  function blankStats() { return { miss: {}, seen: {}, best: {} }; }
+  function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || blankStats(); } catch (e) { return blankStats(); } }
+  function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(store)); } catch (e) {} }
   var progress = loadProgress();
   var store = loadStats();
 
-  var TITLES = ["Novice Typist", "Apprentice", "Journeyman", "Expert", "Master Typist", "Legend", "Mythical Coder"];
-  function getTitle() { var idx = Math.min(Math.floor(progress.level / 5), TITLES.length - 1); return TITLES[idx]; }
-  function xpForLevel(lvl) { return 100 + (lvl - 1) * 50; }
-  function checkLevelUp() {
-    while (progress.xp >= xpForLevel(progress.level)) {
-      progress.xp -= xpForLevel(progress.level);
-      progress.level++;
-      updateCharacter();
-      var lvl = progress.level;
-      setTimeout(function() { alert("🎉 Level up! You are now level " + lvl + ": " + getTitle()); }, 300);
+  var $ = function (id) { return document.getElementById(id); };
+  function xpForLevel(l) { return 60 + (l - 1) * 40; }
+  function rankFor(l) { var r = RANKS[0][1]; RANKS.forEach(function (x) { if (l >= x[0]) r = x[1]; }); return r; }
+
+  /* ---------- pixel hero ---------- */
+  var canvas = $("hero"), ctx = canvas.getContext("2d");
+  var tick = 0;
+  function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+  function drawHero(blink) {
+    var L = progress.level, tier = Math.min(Math.floor((L - 1) / 4), 3);
+    var robe = ["#4a7bd0", "#2fb67a", "#8a5be0", "#e0a82e"][tier];
+    var dark = ["#34569a", "#1f8559", "#6238b0", "#a87a14"][tier];
+    var skin = "#f2c9a0", hair = "#3b2a20", boots = "#5a3b24", staff = "#8a6038";
+    ctx.clearRect(0, 0, 16, 20);
+    px(2, 18, 12, 1, "#1b2f43");                              // ground
+    if (L >= 8) { px(2, 9, 1, 7, "#c0392b"); px(13, 9, 1, 7, "#c0392b"); px(3, 14, 1, 2, "#992d22"); }   // cape
+    px(4, 16, 3, 2, boots); px(9, 16, 3, 2, boots);           // boots
+    px(5, 8, 6, 1, robe); px(4, 9, 8, 3, robe); px(3, 13, 10, 3, robe); px(4, 12, 8, 1, dark); // robe
+    px(4, 11, 8, 1, "#e0c060");                               // belt
+    px(3, 9, 1, 3, dark); px(12, 9, 1, 3, dark);              // sleeves
+    px(3, 12, 1, 1, skin); px(L >= 3 ? 13 : 12, 12, 1, 1, skin); // hands
+    px(5, 3, 6, 5, skin);                                     // head
+    px(5, 3, 6, 1, hair); px(4, 3, 1, 3, hair); px(11, 3, 1, 3, hair); // hair
+    if (blink) { px(6, 6, 1, 1, hair); px(9, 6, 1, 1, hair); } else { px(6, 5, 1, 2, "#10202e"); px(9, 5, 1, 2, "#10202e"); }
+    px(7, 7, 2, 1, "#b5655a");                                // mouth
+    if (L >= 5) {                                             // wizard hat
+      px(4, 2, 8, 1, dark); px(5, 1, 6, 1, robe); px(6, 0, 4, 1, robe);
+      px(7, -1, 2, 1, L >= 12 ? "#ffd34e" : robe);
+      px(7, 0, 2, 1, L >= 12 ? "#ffd34e" : robe);
+    }
+    if (L >= 3) {                                             // staff + orb
+      px(14, 6, 1, 12, staff);
+      px(13, 3, 3, 3, tick % 2 ? "#8ff3ff" : "#35e0f0");
+      px(14, 4, 1, 1, "#ffffff");
+    }
+    canvas.style.setProperty("--aura", L >= 16 ? "18px" : L >= 12 ? "12px" : L >= 8 ? "5px" : "0px");
+  }
+  function pulse(cls) { canvas.classList.remove("hop", "hurt", "levelup"); void canvas.offsetWidth; canvas.classList.add(cls); }
+  setInterval(function () { tick++; drawHero(tick % 7 === 0); }, 500);
+
+  /* ---------- HUD ---------- */
+  var toastTimer = null;
+  function toast(html) { var t = $("toast"); t.innerHTML = html; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 4200); }
+
+  function buildModes() {
+    var sel = $("mode"), cur = sel.value || "words", html = "";
+    MODES.forEach(function (m) {
+      var locked = progress.level < m.unlock;
+      html += '<option value="' + m.id + '"' + (locked ? " disabled" : "") + ">" + m.name + (locked ? " (unlocks at Lv " + m.unlock + ")" : "") + "</option>";
+    });
+    sel.innerHTML = html;
+    var ok = MODES.some(function (m) { return m.id === cur && progress.level >= m.unlock; });
+    sel.value = ok ? cur : "words";
+    var m = MODES.filter(function (x) { return x.id === sel.value; })[0];
+    $("tip").textContent = m.tip;
+  }
+  function updateHud() {
+    var need = xpForLevel(progress.level);
+    $("level").textContent = progress.level;
+    $("title").textContent = rankFor(progress.level);
+    $("xpFill").style.width = Math.min(100, progress.xp / need * 100) + "%";
+    $("xpText").textContent = progress.xp + " / " + need;
+    $("totalWords").textContent = Math.round(progress.chars / 5);
+    $("avgAcc").textContent = progress.rounds ? Math.round(progress.acc / progress.rounds) + "%" : "–";
+    var best = 0; for (var k in store.best) if (store.best[k].wpm > best) best = store.best[k].wpm;
+    $("bestWpm").textContent = best;
+    var nxt = UNLOCKS.filter(function (u) { return u[0] > progress.level; })[0];
+    $("next").innerHTML = nxt ? "Next unlock: <b>Lv " + nxt[0] + "</b> &mdash; " + nxt[1] : "<b>Max rank.</b> Everything is unlocked. Chase a new best.";
+    buildModes();
+    drawHero(false);
+  }
+  function addXp(n) {
+    var before = progress.level;
+    progress.xp += n;
+    while (progress.xp >= xpForLevel(progress.level)) { progress.xp -= xpForLevel(progress.level); progress.level++; }
+    saveProgress();
+    updateHud();
+    if (progress.level > before) {
+      pulse("levelup");
+      var unlocked = UNLOCKS.filter(function (u) { return u[0] > before && u[0] <= progress.level; }).map(function (u) { return u[1]; });
+      toast("<b>LEVEL UP!</b> Lv " + progress.level + " &middot; " + rankFor(progress.level) + (unlocked.length ? "<br>Unlocked: " + unlocked.join(", ") : ""));
     }
   }
 
-  function drawCharacter() {
-    var lvl = progress.level;
-    var canvas = document.createElement("canvas");
-    canvas.width = 100;
-    canvas.height = 140;
-    var ctx = canvas.getContext("2d");
-    var isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var accentColor = isDark ? "#5cc493" : "#2f7d5b";
-    var inkColor = isDark ? "#e8ece9" : "#1d2320";
-
-    ctx.fillStyle = accentColor;
-
-    var headSize = 20 + lvl * 1.5;
-    var bodyH = 30 + lvl * 1.5;
-    var armLen = 15 + lvl;
-    var legLen = 20 + lvl;
-
-    ctx.fillRect(50 - headSize/2, 10, headSize, headSize);
-    ctx.fillRect(50 - 10, 10 + headSize, 20, bodyH);
-    ctx.fillRect(50 - armLen, 20 + headSize/2, armLen, 8);
-    ctx.fillRect(50 + 10, 20 + headSize/2, armLen, 8);
-    ctx.fillRect(50 - 8, 10 + headSize + bodyH, 7, legLen);
-    ctx.fillRect(50 + 2, 10 + headSize + bodyH, 7, legLen);
-
-    ctx.fillStyle = inkColor;
-    ctx.fillRect(50 - headSize/2 + 4, 15, 4, 4);
-    ctx.fillRect(50 + headSize/2 - 8, 15, 4, 4);
-
-    document.getElementById("sprite").innerHTML = "";
-    document.getElementById("sprite").appendChild(canvas);
-  }
-
-  function updateCharacter() {
-    drawCharacter();
-    document.getElementById("charName").textContent = getTitle();
-    document.getElementById("level").textContent = progress.level;
-    var xpNeeded = xpForLevel(progress.level);
-    var xpPercent = (progress.xp / xpNeeded) * 100;
-    document.getElementById("xpFill").style.width = xpPercent + "%";
-    document.getElementById("xpText").textContent = progress.xp + "/" + xpNeeded;
-
-    if (progress.totalRounds > 0) {
-      document.getElementById("totalWords").textContent = Math.round(progress.totalRounds * 25);
-      document.getElementById("avgAcc").textContent = Math.round(progress.totalAcc / progress.totalRounds) + "%";
-    }
-    var bestWpm = 0;
-    for (var mode in store.best) {
-      if (store.best[mode].wpm > bestWpm) bestWpm = store.best[mode].wpm;
-    }
-    document.getElementById("bestWpm").textContent = bestWpm;
-  }
-
+  /* ---------- typing ---------- */
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function weakChars() {
     var arr = Object.keys(store.miss).map(function (c) { return [c, store.miss[c] / Math.max(1, store.seen[c] || 1)]; });
@@ -216,105 +269,113 @@
     else if (mode === "code") { var k = Math.max(3, Math.round(n / 8)); for (i = 0; i < k; i++) out.push(pick(CODE)); }
     else {
       var w = weakChars();
-      if (!w.length) { out = build("mixed", n); }
-      else for (i = 0; i < n; i++) { var c = pick(w), len = 2 + Math.floor(Math.random() * 3), t = ""; for (var q = 0; q < len; q++) t += Math.random() < .6 ? c : pick(w.concat(DIGITS)); out.push(t); }
+      if (!w.length) return build("mixed", n);
+      for (i = 0; i < n; i++) { var c = pick(w), len = 2 + Math.floor(Math.random() * 3), t = ""; for (var q = 0; q < len; q++) t += Math.random() < .6 ? c : pick(w.concat(DIGITS)); out.push(t); }
     }
     return out.join(" ");
   }
 
-  var $ = function (id) { return document.getElementById(id); };
-  var promptEl = $("prompt"), hidden = $("hidden"), text = "", pos = 0, errs = 0, typed = 0, start = 0, timer = null, done = false, missedThisRound = {};
+  var promptEl = $("prompt"), hidden = $("hidden");
+  var text = "", spans = [], pos = 0, errs = 0, typed = 0, start = 0, timer = null, done = false, missedThisRound = {}, streak = 0, bestStreak = 0;
 
   function render() {
-    var html = "";
+    promptEl.textContent = "";
+    spans = [];
+    var frag = document.createDocumentFragment();
     for (var i = 0; i < text.length; i++) {
-      var cls = i < pos ? "ok" : i === pos ? "cur" : "";
-      var ch = text[i] === " " ? "&nbsp;" : text[i].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      html += '<span class="' + cls + '" data-i="' + i + '">' + ch + "</span>";
+      var s = document.createElement("span");
+      s.textContent = text[i];
+      if (i === 0) s.className = "cur";
+      frag.appendChild(s); spans.push(s);
     }
-    promptEl.innerHTML = html;
+    promptEl.appendChild(frag);
   }
-  function mark(i, cls) { var s = promptEl.children[i]; if (s) s.className = cls; }
   function stats() {
     var t = start ? (Date.now() - start) / 1000 : 0;
     var wpm = t > 0 ? Math.round((pos / 5) / (t / 60)) : 0;
     var acc = typed ? Math.max(0, Math.round(((typed - errs) / typed) * 100)) : 100;
-    $("wpm").textContent = wpm; $("acc").textContent = acc + "%"; $("time").textContent = t.toFixed(1) + "s"; $("err").textContent = errs;
+    $("wpm").textContent = wpm; $("acc").textContent = acc + "%"; $("time").textContent = t.toFixed(1) + "s"; $("err").textContent = errs; $("combo").textContent = streak;
     return { wpm: wpm, acc: acc, t: t };
   }
+  function resetRound() {
+    clearInterval(timer); timer = null; start = 0; pos = 0; errs = 0; typed = 0; done = false; missedThisRound = {}; streak = 0; bestStreak = 0;
+    $("result").style.display = "none";
+  }
   function newRound() {
-    clearInterval(timer); timer = null; start = 0; pos = 0; errs = 0; typed = 0; done = false; missedThisRound = {};
+    resetRound();
     text = build($("mode").value, parseInt($("len").value, 10));
-    if ($("mode").value === "weak" && !weakChars().length) text = build("mixed", parseInt($("len").value, 10));
-    $("result").style.display = "none"; render(); stats(); hidden.focus();
+    render(); stats(); hidden.focus();
   }
-  function restart() {
-    clearInterval(timer); timer = null; start = 0; pos = 0; errs = 0; typed = 0; done = false; missedThisRound = {};
-    $("result").style.display = "none"; render(); stats(); hidden.focus();
-  }
+  function restart() { resetRound(); render(); stats(); hidden.focus(); }
+
   function finish() {
     done = true; clearInterval(timer);
     var s = stats();
     var mode = $("mode").value, b = store.best[mode];
     var newBest = !b || s.wpm > b.wpm;
     if (newBest && s.acc >= 90) store.best[mode] = { wpm: s.wpm, acc: s.acc };
-    saveStats(store);
+    saveStats();
 
-    var xpGain = Math.round(s.wpm / 10 + s.acc / 10);
-    progress.totalRounds++;
-    progress.totalAcc += s.acc;
-    progress.xp += xpGain;
-    checkLevelUp();
-    updateCharacter();
-    saveProgress(progress);
+    var base = Math.round((text.length / 5) * (s.acc / 100));
+    var speed = Math.round(s.wpm / 5);
+    var comboBonus = Math.floor(bestStreak / 20);
+    var xpGain = Math.max(1, base + speed + comboBonus);
+    progress.rounds++; progress.acc += s.acc; progress.chars += text.length; progress.combo = Math.max(progress.combo, bestStreak);
+    addXp(xpGain);
 
     var weak = Object.keys(missedThisRound).sort(function (a, b) { return missedThisRound[b] - missedThisRound[a]; }).slice(0, 10);
     var h = "<h2>Round done: " + s.wpm + " WPM at " + s.acc + "% accuracy</h2>";
-    h += "<div><span class=\"xp-gain\">+" + xpGain + " XP</span></div>";
-    if (weak.length) h += "<div>Keys you missed:</div><div class='keys'>" + weak.map(function (c) { return "<span class='key'>" + (c === " " ? "space" : c.replace(/&/g, "&amp;").replace(/</g, "&lt;")) + " ×" + missedThisRound[c] + "</span>"; }).join("") + "</div><div class='best'>Pick "My weak keys" mode to drill these.</div>";
-    else h += "<div>Clean round. No missed keys.</div>";
+    h += "<div><span class='xp-gain'>+" + xpGain + " XP</span> <span class='best'>(" + base + " text + " + speed + " speed + " + comboBonus + " combo) &middot; best combo " + bestStreak + "</span></div>";
+    if (weak.length) h += "<div style='margin-top:8px'>Keys you missed:</div><div class='keys'>" + weak.map(function (c) { return "<span class='key'>" + (c === " " ? "space" : c.replace(/&/g, "&amp;").replace(/</g, "&lt;")) + " &times;" + missedThisRound[c] + "</span>"; }).join("") + "</div><div class='best'>Unlock &ldquo;My weak keys&rdquo; at Lv 4 to drill these.</div>";
+    else h += "<div style='margin-top:8px'>Clean round. No missed keys.</div>";
     var bb = store.best[mode];
-    h += "<div class='best'>Best in this mode (90%+ accuracy): " + (bb ? bb.wpm + " WPM at " + bb.acc + "%" : "none yet") + (newBest && s.acc >= 90 ? " — new best!" : "") + "</div>";
+    h += "<div class='best'>Best in this mode (90%+ accuracy): " + (bb ? bb.wpm + " WPM at " + bb.acc + "%" : "none yet") + (newBest && s.acc >= 90 ? " &mdash; new best!" : "") + "</div>";
     $("result").innerHTML = h; $("result").style.display = "block";
   }
 
-  hidden.addEventListener("keydown", function (e) {
+  function onKey(e) {
+    var tag = e.target && e.target.tagName;
+    if (tag === "SELECT" || tag === "BUTTON" || tag === "A") return;
     if (e.key === "Tab") { e.preventDefault(); newRound(); return; }
     if (e.key === "Escape") { e.preventDefault(); restart(); return; }
     if (done) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "Backspace") { e.preventDefault(); if (pos > 0) { pos--; render(); } return; }
+    if (e.key === "Backspace") { e.preventDefault(); return; }
     if (e.key.length !== 1) return;
     e.preventDefault();
+    if (document.activeElement !== hidden) hidden.focus();
     if (!start) { start = Date.now(); timer = setInterval(stats, 100); }
     var expected = text[pos];
     typed++;
     store.seen[expected] = (store.seen[expected] || 0) + 1;
-    if (e.key === expected) { pos++; }
-    else {
-      errs++; store.miss[expected] = (store.miss[expected] || 0) + 1; missedThisRound[expected] = (missedThisRound[expected] || 0) + 1;
-      mark(pos, "bad"); setTimeout(function () { if (!done) render(); }, 160);
-      stats(); return;
+    if (e.key === expected) {
+      spans[pos].className = "ok"; pos++; streak++; if (streak > bestStreak) bestStreak = streak;
+      pulse("hop");
+      if (pos >= text.length) { stats(); finish(); return; }
+      spans[pos].className = "cur";
+    } else {
+      errs++; streak = 0; store.miss[expected] = (store.miss[expected] || 0) + 1; missedThisRound[expected] = (missedThisRound[expected] || 0) + 1;
+      var bad = spans[pos]; bad.className = "bad cur";
+      setTimeout(function () { if (!done && bad.className === "bad cur") bad.className = "cur"; }, 160);
+      pulse("hurt");
     }
-    if (pos >= text.length) { render(); finish(); return; }
-    render(); stats();
-  });
+    stats();
+  }
+  document.addEventListener("keydown", onKey);
+  hidden.addEventListener("focus", function () { promptEl.classList.add("active"); });
+  hidden.addEventListener("blur", function () { promptEl.classList.remove("active"); });
   promptEl.addEventListener("click", function () { hidden.focus(); });
   $("new").addEventListener("click", newRound);
-  $("mode").addEventListener("change", newRound);
+  $("mode").addEventListener("change", function () { buildModes(); newRound(); });
   $("len").addEventListener("change", newRound);
   $("reset").addEventListener("click", function () {
-    if (confirm("Reset all progress and stats?")) {
-      progress = { level: 1, xp: 0, totalRounds: 0, totalAcc: 0 };
-      store = { miss: {}, seen: {}, best: {} };
-      saveProgress(progress);
-      saveStats(store);
-      updateCharacter();
-      newRound();
-    }
+    if (!confirm("Reset your level, XP and key stats?")) { hidden.focus(); return; }
+    progress = blankProgress(); store = blankStats();
+    saveProgress(); saveStats(); updateHud(); newRound();
   });
+  window.addEventListener("beforeunload", saveStats);
 
-  updateCharacter();
+  updateHud();
   newRound();
 })();
 </script>
