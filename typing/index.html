@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Typing trainer · Elias Chi-Tovar</title>
+  <!-- Everything is inline so this one file works offline: just open it from your computer. -->
+  <style>
+    :root { --bg:#f7f6f2; --surface:#fff; --ink:#1d2320; --muted:#5d6762; --line:#e2e0d8; --accent:#2f7d5b; --soft:#e3f0e9; --bad:#c0392b; --badbg:#f7dcd8; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#121614; --surface:#1a201d; --ink:#e8ece9; --muted:#9aa59f; --line:#2a322e; --accent:#5cc493; --soft:#1f3329; --bad:#ff7b6b; --badbg:#3a1f1b; } }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); line-height:1.5; }
+    .wrap { max-width: 860px; margin:0 auto; padding: 24px 20px 60px; }
+    a { color: var(--accent); }
+    h1 { margin: 8px 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 20px; }
+    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px; }
+    select, button { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+    button.primary { background: var(--accent); color:#fff; border-color: var(--accent); font-weight:600; }
+    @media (prefers-color-scheme: dark) { button.primary { color:#0d1511; } }
+    .stats { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin-bottom:16px; }
+    .stat { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
+    .stat b { display:block; font-size:1.6rem; }
+    .stat span { color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; }
+    #prompt { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:22px; font: 1.5rem/2.2rem ui-monospace,Consolas,Menlo,monospace; min-height:130px; word-break: break-all; position:relative; cursor:text; }
+    #prompt span { border-radius:4px; padding: 1px 0; }
+    #prompt .ok { color: var(--accent); }
+    #prompt .bad { color: var(--bad); background: var(--badbg); }
+    #prompt .cur { background: var(--soft); outline: 2px solid var(--accent); }
+    #hidden { position:absolute; opacity:0; pointer-events:none; }
+    .hint { color:var(--muted); font-size:.9rem; margin-top:10px; }
+    #result { display:none; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:16px; }
+    #result h2 { margin:0 0 8px; }
+    .keys { display:flex; flex-wrap:wrap; gap:6px; margin: 8px 0; }
+    .key { font: 1rem ui-monospace,Consolas,monospace; background:var(--badbg); color:var(--bad); border-radius:8px; padding:2px 10px; }
+    .best { color: var(--muted); font-size:.9rem; }
+    @media (max-width:600px){ .stats{grid-template-columns:repeat(2,1fr);} #prompt{font-size:1.15rem;line-height:1.9rem;} }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <a href="../">← Back to the tree</a>
+  <h1>Typing trainer</h1>
+  <p class="sub">Train speed, accuracy, and the awkward characters code is full of. Works offline: save this file and open it in any browser.</p>
+
+  <div class="bar">
+    <label>Mode
+      <select id="mode">
+        <option value="words">Words (speed)</option>
+        <option value="numbers">Numbers</option>
+        <option value="symbols">Symbols</option>
+        <option value="mixed">Mixed (words + numbers + symbols)</option>
+        <option value="code">Code snippets</option>
+        <option value="weak">My weak keys</option>
+      </select>
+    </label>
+    <label>Length
+      <select id="len"><option value="20">20 items</option><option value="40" selected>40 items</option><option value="80">80 items</option></select>
+    </label>
+    <button class="primary" id="new">New round (Tab)</button>
+    <button id="reset">Clear saved stats</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="wpm">0</b><span>WPM</span></div>
+    <div class="stat"><b id="acc">100%</b><span>Accuracy</span></div>
+    <div class="stat"><b id="time">0.0s</b><span>Time</span></div>
+    <div class="stat"><b id="err">0</b><span>Errors</span></div>
+  </div>
+
+  <div id="prompt" tabindex="0" aria-label="Typing area. Click and start typing."></div>
+  <input id="hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true">
+  <p class="hint">Click the box and start typing. Backspace works. <b>Tab</b> starts a new round, <b>Esc</b> restarts the same text. Errors stay counted even if you fix them.</p>
+
+  <div id="result"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var WORDS = "the of and to in is you that it he was for on are as with his they at be this from have or by one had not but what all were when we there can an your which their said if do will each about how up out them then she many some so these would other into has more her two like him see time could no make than first been its who now people my made over did down only way find use may water long little very after words called just where most know get through back much before go good new write our me man too any day same right look think also around another came come work three word must because does part even place well such here take why help put different away again off went old number great tell men say small every found still between name should home big give air line set own under read last never us left end along while might next sound below saw something thought both few those always looked show large often together asked house don't world going want school important until form food keep children feet land side without boy once animals life enough took sometimes four head above kind began almost live page got earth need far hand high year mother light country father let night picture being study second soon story since white ever paper hard near sentence better best across during today however sure knew try told young sun thing whole hear example heard several change answer room sea against top turned learn point city play toward five using himself usually".split(" ");
+  var DIGITS = "0123456789".split("");
+  var SYMBOLS = ["{}","[]","()","<>","=>","->","!=","==","===","&&","||","<=",">=","++","--","+=","-=","*=","/=","%","^","~","`","@","#","$","&","*","_","|","\\","/","?",":",";","'","\"",",",".","!","...","::","//","/*","*/","<!--","-->","${}","[0]","()=>{}","a[i]","x^2","50%","$99.99","#tag","@user","a_b","a-b","a&&b","a||b","!x","~x","x?y:z","'q'","\"q\"","\\n","\\t","C:\\"];
+  var CODE = [
+    "for (let i = 0; i < n; i++) {","const sum = (a, b) => a + b;","if (x !== null && y >= 10) {","arr.map(x => x * 2).filter(Boolean);",
+    "console.log(`${name}: ${value}`);","SELECT * FROM users WHERE id = 42;","def f(x): return x ** 2 % 7","#include <stdio.h>","<div class=\"box\" id=\"main\"></div>",
+    "git commit -m \"fix: typo\"","C:\\Users\\name\\Documents","obj?.items?.[0] ?? 'none'","x = a if b else c","import numpy as np","res = {'a': 1, 'b': [2, 3]}",
+    "$ ls -la | grep \".js\"","@media (max-width: 600px) {","color: #2f7d5b; margin: 0 auto;","while (!done) { step(); }","regex = /^[\\w.+-]+@\\w+\\.\\w{2,}$/;"
+  ];
+  var KEY = "typing-trainer-v1";
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { miss: {}, seen: {}, best: {} }; } catch (e) { return { miss: {}, seen: {}, best: {} }; } }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+  var store = load();
+
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function weakChars() {
+    var arr = Object.keys(store.miss).map(function (c) { return [c, store.miss[c] / Math.max(1, store.seen[c] || 1)]; });
+    arr.sort(function (a, b) { return b[1] - a[1]; });
+    return arr.slice(0, 8).map(function (a) { return a[0]; }).filter(function (c) { return c.trim(); });
+  }
+  function build(mode, n) {
+    var out = [], i;
+    if (mode === "words") for (i = 0; i < n; i++) out.push(pick(WORDS));
+    else if (mode === "numbers") for (i = 0; i < n; i++) { var L = 2 + Math.floor(Math.random() * 4), s = ""; for (var j = 0; j < L; j++) s += pick(DIGITS); out.push(s); }
+    else if (mode === "symbols") for (i = 0; i < n; i++) out.push(pick(SYMBOLS));
+    else if (mode === "mixed") for (i = 0; i < n; i++) { var r = Math.random(); out.push(r < .5 ? pick(WORDS) : r < .75 ? String(Math.floor(Math.random() * 9999)) : pick(SYMBOLS)); }
+    else if (mode === "code") { var k = Math.max(3, Math.round(n / 8)); for (i = 0; i < k; i++) out.push(pick(CODE)); }
+    else {
+      var w = weakChars();
+      if (!w.length) { out = build("mixed", n); }
+      else for (i = 0; i < n; i++) { var c = pick(w), len = 2 + Math.floor(Math.random() * 3), t = ""; for (var q = 0; q < len; q++) t += Math.random() < .6 ? c : pick(w.concat(DIGITS)); out.push(t); }
+    }
+    return out.join(" ");
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var promptEl = $("prompt"), hidden = $("hidden"), text = "", pos = 0, errs = 0, typed = 0, start = 0, timer = null, done = false, missedThisRound = {};
+
+  function render() {
+    var html = "";
+    for (var i = 0; i < text.length; i++) {
+      var cls = i < pos ? "ok" : i === pos ? "cur" : "";
+      var ch = text[i] === " " ? "&nbsp;" : text[i].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      html += '<span class="' + cls + '" data-i="' + i + '">' + ch + "</span>";
+    }
+    promptEl.innerHTML = html;
+  }
+  function mark(i, cls) { var s = promptEl.children[i]; if (s) s.className = cls; }
+  function stats() {
+    var t = start ? (Date.now() - start) / 1000 : 0;
+    var wpm = t > 0 ? Math.round((pos / 5) / (t / 60)) : 0;
+    var acc = typed ? Math.max(0, Math.round(((typed - errs) / typed) * 100)) : 100;
+    $("wpm").textContent = wpm; $("acc").textContent = acc + "%"; $("time").textContent = t.toFixed(1) + "s"; $("err").textContent = errs;
+    return { wpm: wpm, acc: acc, t: t };
+  }
+  function newRound() {
+    clearInterval(timer); timer = null; start = 0; pos = 0; errs = 0; typed = 0; done = false; missedThisRound = {};
+    text = build($("mode").value, parseInt($("len").value, 10));
+    if ($("mode").value === "weak" && !weakChars().length) text = build("mixed", parseInt($("len").value, 10));
+    $("result").style.display = "none"; render(); stats(); hidden.focus();
+  }
+  function restart() {
+    clearInterval(timer); timer = null; start = 0; pos = 0; errs = 0; typed = 0; done = false; missedThisRound = {};
+    $("result").style.display = "none"; render(); stats(); hidden.focus();
+  }
+  function finish() {
+    done = true; clearInterval(timer);
+    var s = stats();
+    var mode = $("mode").value, b = store.best[mode];
+    var newBest = !b || s.wpm > b.wpm;
+    if (newBest && s.acc >= 90) store.best[mode] = { wpm: s.wpm, acc: s.acc };
+    save(store);
+    var weak = Object.keys(missedThisRound).sort(function (a, b) { return missedThisRound[b] - missedThisRound[a]; }).slice(0, 10);
+    var h = "<h2>Round done: " + s.wpm + " WPM at " + s.acc + "% accuracy</h2>";
+    if (weak.length) h += "<div>Keys you missed:</div><div class='keys'>" + weak.map(function (c) { return "<span class='key'>" + (c === " " ? "space" : c.replace(/&/g, "&amp;").replace(/</g, "&lt;")) + " ×" + missedThisRound[c] + "</span>"; }).join("") + "</div><div class='best'>Pick “My weak keys” mode to drill these.</div>";
+    else h += "<div>Clean round. No missed keys.</div>";
+    var bb = store.best[mode];
+    h += "<div class='best'>Best in this mode (90%+ accuracy): " + (bb ? bb.wpm + " WPM at " + bb.acc + "%" : "none yet") + (newBest && s.acc >= 90 ? " — new best!" : "") + "</div>";
+    $("result").innerHTML = h; $("result").style.display = "block";
+  }
+
+  hidden.addEventListener("keydown", function (e) {
+    if (e.key === "Tab") { e.preventDefault(); newRound(); return; }
+    if (e.key === "Escape") { e.preventDefault(); restart(); return; }
+    if (done) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Backspace") { e.preventDefault(); if (pos > 0) { pos--; render(); } return; }
+    if (e.key.length !== 1) return;
+    e.preventDefault();
+    if (!start) { start = Date.now(); timer = setInterval(stats, 100); }
+    var expected = text[pos];
+    typed++;
+    store.seen[expected] = (store.seen[expected] || 0) + 1;
+    if (e.key === expected) { pos++; }
+    else {
+      errs++; store.miss[expected] = (store.miss[expected] || 0) + 1; missedThisRound[expected] = (missedThisRound[expected] || 0) + 1;
+      mark(pos, "bad"); setTimeout(function () { if (!done) render(); }, 160);
+      stats(); return;
+    }
+    if (pos >= text.length) { render(); finish(); return; }
+    render(); stats();
+  });
+  promptEl.addEventListener("click", function () { hidden.focus(); });
+  $("new").addEventListener("click", newRound);
+  $("mode").addEventListener("change", newRound);
+  $("len").addEventListener("change", newRound);
+  $("reset").addEventListener("click", function () { store = { miss: {}, seen: {}, best: {} }; save(store); newRound(); });
+  newRound();
+})();
+</script>
+</body>
+</html>

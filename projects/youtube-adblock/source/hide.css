@@ -1,0 +1,21 @@
+/* Layer 1: hide ad containers so they never show up on the page. */
+ytd-ad-slot-renderer,
+ytd-in-feed-ad-layout-renderer,
+ytd-banner-promo-renderer,
+ytd-statement-banner-renderer,
+ytd-promoted-sparkles-web-renderer,
+ytd-promoted-video-renderer,
+ytd-display-ad-renderer,
+ytd-companion-slot-renderer,
+ytd-player-legacy-desktop-watch-ads-renderer,
+ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
+ytd-reel-video-renderer:has(ytd-ad-slot-renderer),
+#masthead-ad,
+#player-ads,
+.ytp-ad-overlay-container,
+.ytp-ad-overlay-slot,
+.ytd-merch-shelf-renderer,
+ytd-merch-shelf-renderer {
+  display: none !important;
+}

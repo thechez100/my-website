@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YT Quiet: a personal YouTube ad blocker · Elias Chi-Tovar</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <main class="wrap doc">
+    <a class="back" href="../../">← Back to the tree</a>
+    <h1>YT Quiet</h1>
+    <p class="sub">A personal Chrome / Edge / Brave extension that keeps YouTube quiet, built as a learning project in how browser extensions talk to a page.</p>
+
+    <h2>How it works</h2>
+    <p>Three layers, like a goalkeeper behind two defenders:</p>
+    <table>
+      <tr><th>Layer</th><th>File</th><th>What it does</th></tr>
+      <tr><td>1. Hide</td><td><code>hide.css</code></td><td>CSS that hides banner, feed, sidebar and overlay ads. Cheap and instant.</td></tr>
+      <tr><td>2. Strip</td><td><code>inject.js</code></td><td>Runs inside the page before the player starts and removes ad fields from the video data, so the player never learns an ad exists.</td></tr>
+      <tr><td>3. Skip</td><td><code>content.js</code></td><td>Safety net: if an ad plays anyway, it clicks Skip, or mutes and jumps to the end, then restores sound.</td></tr>
+    </table>
+
+    <h2>What I learned</h2>
+    <ul>
+      <li>How Manifest V3 content scripts run in an isolated world, and how to inject code into the page's own world.</li>
+      <li>Why MV3 extensions can't block network requests the way older blockers did, and how to work on the page instead.</li>
+      <li>Using DevTools to inspect elements and find stable selectors on a site that changes often.</li>
+    </ul>
+
+    <h2>Source</h2>
+    <p>The files are in <a href="https://github.com/thechez100/my-website/tree/main/projects/youtube-adblock/source">this folder</a>: <a href="source/manifest.json">manifest.json</a>, <a href="source/hide.css">hide.css</a>, <a href="source/inject.js">inject.js</a>, <a href="source/content.js">content.js</a> and the <a href="source/README.md">README</a> with install steps.</p>
+    <p><em>Personal-use learning project. YouTube Premium is the ad-free route that supports creators.</em></p>
+
+    <h2>Next ideas</h2>
+    <ul>
+      <li>A popup with an on/off toggle.</li>
+      <li>A badge counting skipped ads.</li>
+      <li>Skipping in-video sponsor segments.</li>
+    </ul>
+  </main>
+  <footer><div class="wrap">Elias Chi-Tovar</div></footer>
+</body>
+</html>
