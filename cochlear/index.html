@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cochlear Implant Studio · Elias Chi-Tovar</title>
+<meta name="description" content="Interactive 3D model and live equations for a MATH 1311 project: how many electrodes should a cochlear implant have, and how far apart?">
+<meta property="og:title" content="Cochlear Implant Studio">
+<meta property="og:description" content="Spin a 3D cochlear implant, then play with the math that decides how many electrodes it needs.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://thechez100.github.io/my-website/cochlear/assets/og.jpg">
+<meta property="og:url" content="https://thechez100.github.io/my-website/cochlear/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#02050a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CI Studio">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌀</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="js/katex.min.css">
+<link rel="stylesheet" href="css/studio.css">
+<link rel="preload" href="assets/head.bin" as="fetch" crossorigin>
+<script type="importmap">{ "imports": { "three": "./js/three.module.min.js", "three/addons/": "./js/addons/" } }</script>
+</head>
+<body>
+
+<section id="hero" aria-label="Interactive 3D cochlear implant">
+  <canvas id="hero-canvas"></canvas>
+  <div id="hero-labels"></div>
+
+  <div class="hud-top">
+    <a class="brand" href="../">‹ Elias Chi-Tovar</a>
+    <div class="hud-btns">
+      <button class="hb" id="btnTilt" title="Tilt your phone to look around" hidden>◎ Tilt</button>
+      <button class="hb" id="btnFree" title="Let one finger rotate in every direction">⤧ Free</button>
+      <button class="hb" id="btnFull" title="Full screen" hidden>⛶</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <nav class="stages" id="stages"></nav>
+    <div class="cap" id="cap"></div>
+    <div class="ctrl" id="ctrl2" hidden>
+      <button class="go" id="btnInsert">▶ Insert array</button>
+      <span class="mono" id="depth">depth 20.0 mm</span>
+    </div>
+    <div class="ctrl" id="ctrl3" hidden>
+      <div class="step"><span class="mono">N</span><button id="nMinus" aria-label="Fewer electrodes">−</button><b id="nVal">12</b><button id="nPlus" aria-label="More electrodes">+</button></div>
+      <label class="mini"><span class="mono">λ</span><input type="range" id="heroLam" min="0.3" max="1.6" step="0.01" value="0.75"><b class="mono" id="heroLamV">0.75</b></label>
+      <div class="chips" id="heroStatus"></div>
+    </div>
+  </div>
+  <a class="scroll-cue" href="#math" id="scrollCue">The math <span>↓</span></a>
+
+  <div id="intro">
+    <div class="intro-in">
+      <p class="kick">MATH 1311 · University of Utah</p>
+      <h1>Cochlear Implant<br><span>Studio</span></h1>
+      <p class="sub">How many electrodes should an implant have, and how far apart?</p>
+      <button id="btnBegin">Tap to begin</button>
+      <p class="hint">Swipe sideways to spin · pinch to zoom · scroll for the math</p>
+    </div>
+    <div class="loadbar"><i id="loadfill"></i></div>
+  </div>
+</section>
+
+<main id="math">
+  <section class="lead">
+    <p class="kick">Stimulation &amp; cross-talk</p>
+    <h2>An implant is a row of tiny speakers for your nerve.</h2>
+    <p>Each electrode's signal fades with distance. Too few electrodes leave <b class="red">dead zones</b>; too many bleed into each other as <b class="red">cross-talk</b>. Slide the variables below and watch the model decide.</p>
+    <p class="team">Dale Moore · Ki'ol Chi-Tovar · Ayush Ranjan · Zac Wideman</p>
+  </section>
+  <div id="models"></div>
+  <section class="verdict" id="verdict">
+    <p class="kick">Our answer (k)</p>
+    <div class="big"><div><b>12</b><span>electrodes</span></div><div><b>1.82</b><span>mm apart</span></div><div><b>±18%</b><span>λ error tolerated</span></div></div>
+    <p>For a 20 mm array with λ = 0.75 mm⁻¹, every N from 11 to 14 passes both tests. N = 12 keeps passing over the widest band of λ, so it is the safest choice when the tissue is uncertain.</p>
+    <a class="back" href="#hero">↑ Back to the 3D model</a>
+  </section>
+</main>
+<footer><a href="../">← Elias Chi-Tovar</a> · Built with three.js and KaTeX · Model graphics made with AI (Claude)</footer>
+
+<script src="js/models.js"></script>
+<script defer src="js/katex.min.js"></script>
+<script type="module" src="js/main.js"></script>
+<script>if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) { var b = document.getElementById('btnBegin'); b.textContent = 'Please update your browser'; document.querySelector('#intro .hint').textContent = 'This page needs iOS 16.4+ or a recent Chrome. The equations below still show.'; }</script>
+</body>
+</html>

@@ -241,6 +241,7 @@ canvas.wc{width:100%;display:block;border-radius:10px;background:rgba(2,5,12,.7)
 .vidcard:hover{border-color:var(--pink)}
 .vidcard .play{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:#000;font-size:18px;flex:none}
 .cstream{max-height:140px;overflow:auto;font-family:var(--mono);font-size:11px;color:var(--dim);white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}
+body.public .rnode.ghost,body.public .ed,body.public #editBtn,body.public #sync,body.public [data-act=import],body.public [data-act=reset],body.public [data-act=savehtml],body.public .rnode .more,body.public #emptyClaude,body.public #emptyAdd{display:none!important}
 </style>
 </head>
 <body>
@@ -278,6 +279,8 @@ canvas.wc{width:100%;display:block;border-radius:10px;background:rgba(2,5,12,.7)
 const KEY='kt-tree-v1', KEYKEY='kt-claude-key';
 let PRISTINE='';
 let S=null;              // {nodes, root, progress, savedAt, version}
+/* On the public website the tree is read-only: the published copy is the source of truth. Editing happens in the Claude version. */
+const PUBLIC=/(^|\.)github\.io$/.test(location.hostname);
 let editMode=false;
 const undoStack=[];
 const $=s=>document.querySelector(s);
@@ -375,7 +378,7 @@ function renderRing(id){
    const g=el('div',{class:'rnode ghost',style:`${cvars(col)};width:${r*2}px;height:${r*2}px;left:${x-r}px;top:${y-r}px;opacity:0;transform:translate(${cx-x}px,${cy-y}px) scale(.2)`,title:'Add a circle here'},el('div',{class:'t',style:'font-size:22px'},'+'),el('div',{class:'s'},'add'));
    g.onclick=()=>addChildDialog(id);st.append(g);nodes.push(g)}
   requestAnimationFrame(()=>requestAnimationFrame(()=>nodes.forEach((d,i)=>{d.style.transitionDelay=(i*35)+'ms';d.style.opacity=d.classList.contains('ghost')?'':'1';d.style.transform=''})));
-  $('#hud').innerHTML=`<b>${esc(n.title)}</b> · ${kids.length} branches · click a circle to enter · right-click for options`;
+  $('#hud').innerHTML=`<b>${esc(n.title)}</b> · ${kids.length} branches · click a circle to enter`+(PUBLIC?'':' · right-click for options');
   hideTreeChrome();
 }
 
@@ -573,11 +576,11 @@ function renderLesson(id){
   const lp=el('div',{class:'lpath'});pathTo(id).slice(0,-1).forEach((x,i)=>{if(i)lp.append(' › ');lp.append(el('span',{onclick:()=>{const xn=N(x);if(xn.children.length||xn.view==='tree')go(x);else openLesson(x)}},x===S.root?'愛':N(x).short||N(x).title))});head.append(lp);
   const done=S.progress[id]&&S.progress[id].done;
   const acts=el('div',{class:'lactions'},
-    el('button',{class:'tbtn pri',onclick:()=>openClaude(id)},'✦ Build with Claude'),
-    el('button',{class:'tbtn'+(lessonEditing?' on':''),onclick:()=>{lessonEditing=!lessonEditing;renderLesson(id)}},lessonEditing?'✓ Done editing':'✎ Edit content'),
-    el('button',{class:'tbtn',onclick:()=>addBlockDialog(id,blocksOf(id).length)},'+ Add block'),
+    el('button',{class:'tbtn pri ed',onclick:()=>openClaude(id)},'✦ Build with Claude'),
+    el('button',{class:'tbtn ed'+(lessonEditing?' on':''),onclick:()=>{lessonEditing=!lessonEditing;renderLesson(id)}},lessonEditing?'✓ Done editing':'✎ Edit content'),
+    el('button',{class:'tbtn ed',onclick:()=>addBlockDialog(id,blocksOf(id).length)},'+ Add block'),
     el('button',{class:'tbtn'+(done?' on':''),onclick:()=>{mutate(()=>{const p=S.progress[id]||(S.progress[id]={});p.done=!p.done})}},done?'✓ Mastered':'○ Mark mastered'),
-    el('button',{class:'tbtn',onclick:()=>inspect(id)},'⋯ Node'),
+    el('button',{class:'tbtn ed',onclick:()=>inspect(id)},'⋯ Node'),
     el('button',{class:'tbtn',style:'margin-left:auto',onclick:()=>{const tr=treeRootOf(id);go(tr&&tr!==id?tr:(n.children.length?id:n.parent||S.root))}},'✕ Close'));
   head.append(acts);card.append(head);
   const body=el('div',{class:'lbody'});const blocks=blocksOf(id);
@@ -1703,7 +1706,8 @@ let rT;window.addEventListener('resize',()=>{clearTimeout(rT);rT=setTimeout(()=>
   let fileData=null;try{const t=$('#kt-data').textContent.trim();if(t)fileData=JSON.parse(t)}catch(e){}
   let local=null;try{const t=localStorage.getItem(KEY);if(t)local=JSON.parse(t)}catch(e){}
   const base=fileData||defaultState();
-  S=(local&&local.nodes&&(local.savedAt||0)>=(base.savedAt||0)&&(local.version||0)>=(base.version||0))?local:base;
+  S=PUBLIC?Object.assign(base,{progress:(local&&local.progress)||{}}):(local&&local.nodes&&(local.savedAt||0)>=(base.savedAt||0)&&(local.version||0)>=(base.version||0))?local:base;
+  if(PUBLIC){document.body.classList.add('public');editMode=false;$('#editBtn').onclick=null;inspect=()=>{};openClaude=()=>{};addBlockDialog=()=>{};}
   S.progress=S.progress||{};
   route.force=true;route();
   if(window.cloudInit)cloudInit();

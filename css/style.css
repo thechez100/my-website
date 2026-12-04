@@ -132,3 +132,8 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--m
 .doc ol li, .doc ul li { margin-bottom: 6px; }
 .back { display: inline-block; margin-top: 28px; color: var(--muted); text-decoration: none; font-family: var(--mono); font-size: .85rem; }
 .back:hover { color: var(--ink); }
+
+.card.feature{position:relative;border-color:rgba(53,224,240,.45);background:linear-gradient(135deg,rgba(53,224,240,.12),rgba(183,140,255,.06) 60%,transparent);box-shadow:0 0 24px rgba(53,224,240,.12)}
+.card .new{position:absolute;top:12px;right:14px;font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;color:#02050a;background:var(--accent);padding:2px 7px;border-radius:999px}
+.card.feature .meta{padding-right:56px}
+@media (max-width:640px){header.site nav{flex-wrap:nowrap}header.site nav a:not(.cta):not(.keep){display:none}header.site .brand{font-size:.74rem;letter-spacing:.12em}}

@@ -1,0 +1,2 @@
+{ "name": "Cochlear Implant Studio", "short_name": "CI Studio", "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "any", "background_color": "#02050a", "theme_color": "#02050a",
+  "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }] }
