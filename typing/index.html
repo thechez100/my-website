@@ -3,25 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Typing trainer · Elias Chi-Tovar</title>
-  <!-- Everything is inline so this one file works offline: just open it from your computer. -->
+  <title>Typing Quest · Elias Chi-Tovar</title>
   <style>
     :root { --bg:#f7f6f2; --surface:#fff; --ink:#1d2320; --muted:#5d6762; --line:#e2e0d8; --accent:#2f7d5b; --soft:#e3f0e9; --bad:#c0392b; --badbg:#f7dcd8; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
     @media (prefers-color-scheme: dark) { :root { --bg:#121614; --surface:#1a201d; --ink:#e8ece9; --muted:#9aa59f; --line:#2a322e; --accent:#5cc493; --soft:#1f3329; --bad:#ff7b6b; --badbg:#3a1f1b; } }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--ink); line-height:1.5; }
-    .wrap { max-width: 860px; margin:0 auto; padding: 24px 20px 60px; }
+    .wrap { max-width: 920px; margin:0 auto; padding: 24px 20px 60px; }
     a { color: var(--accent); }
     h1 { margin: 8px 0 4px; }
     .sub { color: var(--muted); margin: 0 0 20px; }
+
+    .character-panel { display: flex; gap: 24px; margin-bottom: 24px; align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    .character-sprite { width: 120px; height: 160px; border: 2px solid var(--line); border-radius: 8px; background: var(--soft); display: flex; align-items: center; justify-content: center; }
+    .character-info { flex: 1; }
+    .character-name { font-size: 1.3rem; font-weight: 700; margin: 0 0 8px; }
+    .character-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+    .char-stat { font-size: 0.9rem; }
+    .char-stat b { color: var(--accent); }
+    .xp-bar { background: var(--line); border-radius: 4px; height: 8px; overflow: hidden; margin-top: 8px; }
+    .xp-fill { background: var(--accent); height: 100%; transition: width 0.3s; }
+
     .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px; }
     select, button { font: inherit; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
     button.primary { background: var(--accent); color:#fff; border-color: var(--accent); font-weight:600; }
     @media (prefers-color-scheme: dark) { button.primary { color:#0d1511; } }
+
     .stats { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; margin-bottom:16px; }
     .stat { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
     .stat b { display:block; font-size:1.6rem; }
     .stat span { color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; }
+
     #prompt { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:22px; font: 1.5rem/2.2rem ui-monospace,Consolas,Menlo,monospace; min-height:130px; word-break: break-all; position:relative; cursor:text; }
     #prompt span { border-radius:4px; padding: 1px 0; }
     #prompt .ok { color: var(--accent); }
@@ -29,19 +41,44 @@
     #prompt .cur { background: var(--soft); outline: 2px solid var(--accent); }
     #hidden { position:absolute; opacity:0; pointer-events:none; }
     .hint { color:var(--muted); font-size:.9rem; margin-top:10px; }
+
     #result { display:none; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:16px; }
     #result h2 { margin:0 0 8px; }
     .keys { display:flex; flex-wrap:wrap; gap:6px; margin: 8px 0; }
     .key { font: 1rem ui-monospace,Consolas,monospace; background:var(--badbg); color:var(--bad); border-radius:8px; padding:2px 10px; }
     .best { color: var(--muted); font-size:.9rem; }
-    @media (max-width:600px){ .stats{grid-template-columns:repeat(2,1fr);} #prompt{font-size:1.15rem;line-height:1.9rem;} }
+    .xp-gain { font-weight: 700; color: var(--accent); }
+
+    @media (max-width:800px){
+      .character-panel { flex-direction: column; }
+      .stats { grid-template-columns:repeat(2,1fr); }
+      #prompt { font-size:1.15rem; line-height:1.9rem; }
+    }
   </style>
 </head>
 <body>
 <div class="wrap">
   <a href="../">← Back to the tree</a>
-  <h1>Typing trainer</h1>
-  <p class="sub">Train speed, accuracy, and the awkward characters code is full of. Works offline: save this file and open it in any browser.</p>
+  <h1>Typing Quest</h1>
+  <p class="sub">Level up your typing skills. Train speed, accuracy, and the awkward characters code is full of. Works offline.</p>
+
+  <div class="character-panel">
+    <div class="character-sprite" id="sprite"></div>
+    <div class="character-info">
+      <div class="character-name" id="charName">Novice Typist</div>
+      <div class="character-stats">
+        <div class="char-stat">Level: <b id="level">1</b></div>
+        <div class="char-stat">Words: <b id="totalWords">0</b></div>
+        <div class="char-stat">Accuracy: <b id="avgAcc">100%</b></div>
+        <div class="char-stat">Best WPM: <b id="bestWpm">0</b></div>
+      </div>
+      <div>Experience</div>
+      <div class="xp-bar">
+        <div class="xp-fill" id="xpFill" style="width: 0%"></div>
+      </div>
+      <div style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;"><span id="xpText">0/100</span> XP</div>
+    </div>
+  </div>
 
   <div class="bar">
     <label>Mode
@@ -58,7 +95,7 @@
       <select id="len"><option value="20">20 items</option><option value="40" selected>40 items</option><option value="80">80 items</option></select>
     </label>
     <button class="primary" id="new">New round (Tab)</button>
-    <button id="reset">Clear saved stats</button>
+    <button id="reset">Reset progress</button>
   </div>
 
   <div class="stats">
@@ -87,10 +124,78 @@
     "git commit -m \"fix: typo\"","C:\\Users\\name\\Documents","obj?.items?.[0] ?? 'none'","x = a if b else c","import numpy as np","res = {'a': 1, 'b': [2, 3]}",
     "$ ls -la | grep \".js\"","@media (max-width: 600px) {","color: #2f7d5b; margin: 0 auto;","while (!done) { step(); }","regex = /^[\\w.+-]+@\\w+\\.\\w{2,}$/;"
   ];
-  var KEY = "typing-trainer-v1";
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { miss: {}, seen: {}, best: {} }; } catch (e) { return { miss: {}, seen: {}, best: {} }; } }
-  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-  var store = load();
+
+  var PROGRESS_KEY = "typing-quest-progress";
+  var STATS_KEY = "typing-trainer-v1";
+
+  function loadProgress() { try { return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || { level: 1, xp: 0, totalRounds: 0, totalAcc: 0 }; } catch (e) { return { level: 1, xp: 0, totalRounds: 0, totalAcc: 0 }; } }
+  function saveProgress(p) { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch (e) {} }
+  function loadStats() { try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { miss: {}, seen: {}, best: {} }; } catch (e) { return { miss: {}, seen: {}, best: {} }; } }
+  function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) {} }
+
+  var progress = loadProgress();
+  var store = loadStats();
+
+  var TITLES = ["Novice Typist", "Apprentice", "Journeyman", "Expert", "Master Typist", "Legend", "Mythical Coder"];
+  function getTitle() { var idx = Math.min(Math.floor(progress.level / 5), TITLES.length - 1); return TITLES[idx]; }
+  function xpForLevel(lvl) { return 100 + (lvl - 1) * 50; }
+  function checkLevelUp() {
+    while (progress.xp >= xpForLevel(progress.level)) {
+      progress.xp -= xpForLevel(progress.level);
+      progress.level++;
+      updateCharacter();
+      var lvl = progress.level;
+      setTimeout(function() { alert("🎉 Level up! You are now level " + lvl + ": " + getTitle()); }, 300);
+    }
+  }
+
+  function drawCharacter() {
+    var lvl = progress.level;
+    var canvas = document.createElement("canvas");
+    canvas.width = 100;
+    canvas.height = 140;
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+
+    var headSize = 20 + lvl * 1.5;
+    var bodyH = 30 + lvl * 1.5;
+    var armLen = 15 + lvl;
+    var legLen = 20 + lvl;
+
+    ctx.fillRect(50 - headSize/2, 10, headSize, headSize);
+    ctx.fillRect(50 - 10, 10 + headSize, 20, bodyH);
+    ctx.fillRect(50 - armLen, 20 + headSize/2, armLen, 8);
+    ctx.fillRect(50 + 10, 20 + headSize/2, armLen, 8);
+    ctx.fillRect(50 - 8, 10 + headSize + bodyH, 7, legLen);
+    ctx.fillRect(50 + 2, 10 + headSize + bodyH, 7, legLen);
+
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+    ctx.fillRect(50 - headSize/2 + 4, 15, 4, 4);
+    ctx.fillRect(50 + headSize/2 - 8, 15, 4, 4);
+
+    document.getElementById("sprite").innerHTML = "";
+    document.getElementById("sprite").appendChild(canvas);
+  }
+
+  function updateCharacter() {
+    drawCharacter();
+    document.getElementById("charName").textContent = getTitle();
+    document.getElementById("level").textContent = progress.level;
+    var xpNeeded = xpForLevel(progress.level);
+    var xpPercent = (progress.xp / xpNeeded) * 100;
+    document.getElementById("xpFill").style.width = xpPercent + "%";
+    document.getElementById("xpText").textContent = progress.xp + "/" + xpNeeded;
+
+    if (progress.totalRounds > 0) {
+      document.getElementById("totalWords").textContent = Math.round(progress.totalRounds * 25);
+      document.getElementById("avgAcc").textContent = Math.round(progress.totalAcc / progress.totalRounds) + "%";
+    }
+    var bestWpm = 0;
+    for (var mode in store.best) {
+      if (store.best[mode].wpm > bestWpm) bestWpm = store.best[mode].wpm;
+    }
+    document.getElementById("bestWpm").textContent = bestWpm;
+  }
 
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function weakChars() {
@@ -149,10 +254,20 @@
     var mode = $("mode").value, b = store.best[mode];
     var newBest = !b || s.wpm > b.wpm;
     if (newBest && s.acc >= 90) store.best[mode] = { wpm: s.wpm, acc: s.acc };
-    save(store);
+    saveStats(store);
+
+    var xpGain = Math.round(s.wpm / 10 + s.acc / 10);
+    progress.totalRounds++;
+    progress.totalAcc += s.acc;
+    progress.xp += xpGain;
+    checkLevelUp();
+    updateCharacter();
+    saveProgress(progress);
+
     var weak = Object.keys(missedThisRound).sort(function (a, b) { return missedThisRound[b] - missedThisRound[a]; }).slice(0, 10);
     var h = "<h2>Round done: " + s.wpm + " WPM at " + s.acc + "% accuracy</h2>";
-    if (weak.length) h += "<div>Keys you missed:</div><div class='keys'>" + weak.map(function (c) { return "<span class='key'>" + (c === " " ? "space" : c.replace(/&/g, "&amp;").replace(/</g, "&lt;")) + " ×" + missedThisRound[c] + "</span>"; }).join("") + "</div><div class='best'>Pick “My weak keys” mode to drill these.</div>";
+    h += "<div><span class=\"xp-gain\">+" + xpGain + " XP</span></div>";
+    if (weak.length) h += "<div>Keys you missed:</div><div class='keys'>" + weak.map(function (c) { return "<span class='key'>" + (c === " " ? "space" : c.replace(/&/g, "&amp;").replace(/</g, "&lt;")) + " ×" + missedThisRound[c] + "</span>"; }).join("") + "</div><div class='best'>Pick "My weak keys" mode to drill these.</div>";
     else h += "<div>Clean round. No missed keys.</div>";
     var bb = store.best[mode];
     h += "<div class='best'>Best in this mode (90%+ accuracy): " + (bb ? bb.wpm + " WPM at " + bb.acc + "%" : "none yet") + (newBest && s.acc >= 90 ? " — new best!" : "") + "</div>";
@@ -184,7 +299,18 @@
   $("new").addEventListener("click", newRound);
   $("mode").addEventListener("change", newRound);
   $("len").addEventListener("change", newRound);
-  $("reset").addEventListener("click", function () { store = { miss: {}, seen: {}, best: {} }; save(store); newRound(); });
+  $("reset").addEventListener("click", function () {
+    if (confirm("Reset all progress and stats?")) {
+      progress = { level: 1, xp: 0, totalRounds: 0, totalAcc: 0 };
+      store = { miss: {}, seen: {}, best: {} };
+      saveProgress(progress);
+      saveStats(store);
+      updateCharacter();
+      newRound();
+    }
+  });
+
+  updateCharacter();
   newRound();
 })();
 </script>
