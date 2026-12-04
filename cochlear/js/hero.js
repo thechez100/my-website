@@ -104,7 +104,7 @@ const holoMats = []; let headFade = 1;
 const world = new THREE.Group(); scene.add(world);
 const headGroup = new THREE.Group(); world.add(headGroup);
 async function loadHead() {
-  const buf = await (await fetch('assets/head.bin')).arrayBuffer();
+  const buf = await (await fetch(/[?&]head=blender/.test(location.search) ? 'assets/head_blender.bin' : 'assets/head.bin')).arrayBuffer();
   const dv = new DataView(buf); const nv = dv.getUint32(0, true), nf = dv.getUint32(4, true);
   const q = new Int16Array(buf, 8, nv * 3); const pos = new Float32Array(nv * 3);
   for (let i = 0; i < pos.length; i++) pos[i] = q[i] / 20;
