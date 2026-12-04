@@ -13,8 +13,7 @@ button{font:inherit;color:inherit}
 .kick{font-family:var(--mono);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--cy);margin:0 0 .4rem}
 
 /* ---------- hero ---------- */
-#heroPin{position:relative;height:220vh;height:calc(220svh)}
-#hero{position:sticky;top:0;height:100vh;height:100svh;min-height:480px;overflow:hidden;
+#hero{position:relative;height:100vh;height:100svh;min-height:480px;overflow:hidden;
   background:radial-gradient(120% 80% at 50% 35%,#0b1a2a 0%,#040912 55%,#02050a 100%)}
 #hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
   background:linear-gradient(rgba(53,224,240,.05) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(53,224,240,.05) 1px,transparent 1px) 0 0/44px 44px;
@@ -45,8 +44,8 @@ button{font:inherit;color:inherit}
 .hud-bottom{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 54px);transform:translateX(-50%);width:min(560px,calc(100% - 24px));
   background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px 11px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   box-shadow:0 10px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.04)}
-.stages{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.stages button{position:relative;background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 4px 6px;cursor:pointer;color:var(--mute);font-size:.82rem}
+.stages{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.stages button{position:relative;background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 2px 6px;cursor:pointer;color:var(--mute);font-size:.78rem;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .stages button small{display:block;font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;opacity:.7}
 .stages button.on{color:var(--ink);border-color:var(--cy);background:rgba(53,224,240,.1);box-shadow:0 0 16px rgba(53,224,240,.25)}
 .cap{font-size:.86rem;color:#c8d9e3;margin:8px 2px 0;min-height:1.3em}

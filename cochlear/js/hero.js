@@ -112,16 +112,14 @@ async function loadHead() {
   const off = 8 + nv * 6; const idx = nv < 65536 ? new Uint16Array(buf, off, nf * 3) : new Uint32Array(buf, off, nf * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
-  const gf = g.toNonIndexed(); gf.computeVertexNormals();   // flat normals: a faceted, planar low-poly look
+  const gf = g;   // smooth normals: a sculpted look
   // depth pre-pass: only the nearest skin surface glows, so the face reads clearly
   const pre = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
   pre.renderOrder = -1; headGroup.add(pre);
-  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.62, { shade: 1.5 })); headGroup.add(skin); holoMats.push(skin.material);
+  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.6, { shade: 1.35 })); headGroup.add(skin); holoMats.push(skin.material);
   const skull = new THREE.Mesh(gf, holo('#9fe9ff', 0.16)); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
   // point dust on the skin
-  headEdges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 1), new THREE.LineBasicMaterial({ color: 0x8ff7ff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
-  headGroup.add(headEdges);
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 1.7, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.8, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
   headGroup.add(pts); headDots = pts;
 }
 let headDots, headEdges;
@@ -209,12 +207,13 @@ const arrayMesh = new THREE.Mesh(tube(arrPath, thAt(-2.2), thAt(state.L + 0.3), 
 coch.add(arrayMesh);
 const ARR_SEG = 500;
 const unroll = { u: 0, run: null, dir: new THREE.Vector3(1, 0, 0), mid: new THREE.Vector3() };
-function buildStraight() {   // straight copy of the array geometry, laid along the camera's right-hand direction
-  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+function buildStraight(camPos, camTgt) {   // straight copy of the array geometry, laid across the view it will be seen from
+  const m = new THREE.Matrix4().lookAt(camPos, camTgt, camera.up);
+  const right = new THREE.Vector3().setFromMatrixColumn(m, 0);
   const qi = coch.quaternion.clone().invert(); const dir = right.applyQuaternion(qi).normalize();
-  const upL = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).applyQuaternion(qi).normalize();
+  const upL = new THREE.Vector3().setFromMatrixColumn(m, 1).applyQuaternion(qi).normalize();
   const N1 = new THREE.Vector3().crossVectors(dir, upL).normalize(), N2 = new THREE.Vector3().crossVectors(N1, dir).normalize();
-  const mid = coch.worldToLocal(controls.target.clone());
+  const mid = coch.worldToLocal(camTgt.clone());
   unroll.dir.copy(dir); unroll.mid.copy(mid); unroll.up = upL;
   const line = th => { const x = xOfTh(th); return { c: mid.clone().addScaledVector(dir, x - state.L / 2), T: dir, N1, N2, a: sp(th).a }; };
   const g = tube(line, thAt(-2.2), thAt(state.L + 0.3), 500, (th) => carrierR(th, frame(th)), 16);
@@ -227,24 +226,7 @@ function setUnroll(u) {
   bone.opacity = 0.3 * (1 - u); duct.opacity = 0.38 * (1 - u); ribbon.material.opacity = 0.72 * (1 - u);
   placeContacts();
 }
-export function startUnroll(done) {
-  if (insertion < state.L) { insAnim = null; setInsertion(state.L + 0.3); }
-  buildStraight(); unroll.run = { t: 0, done };
-  const far = controls.target.clone().add(camera.position.clone().sub(controls.target).normalize().multiplyScalar(camera.aspect < 1 ? 64 : 36));
-  tw = { t: 0, dur: 1.8, p0: camera.position.clone(), t0: controls.target.clone(), p1: far, t1: controls.target.clone(), S: STAGES[3] }; transitioning = true;
-}
-export function unrollOn() {
-  if (unroll.run || unroll.u > 0.5 || unroll.pend) return;
-  unroll.back = null; unroll.prev = state.stage;
-  if (state.stage !== 3) { goStage(3); unroll.pend = true; } else startUnroll();
-}
-export function unrollOff(animate) {
-  unroll.pend = false;
-  const prev = unroll.prev ?? 0;
-  if (animate && (unroll.u > 0 || unroll.run)) { unroll.run = null; unroll.back = { t: 0, from: unroll.u, prev }; }
-  else { unroll.run = null; unroll.back = null; setUnroll(0); goStage(prev, true); }
-}
-export function resetHero() { unroll.run = null; unroll.back = null; unroll.pend = false; setUnroll(0); insAnim = null; setInsertion(state.L + 0.3); goStage(0); }
+export function resetHero() { unroll.run = null; unroll.pend = false; setUnroll(0); insAnim = null; setInsertion(state.L + 0.3); goStage(0); }
 export const isUnrolled = () => unroll.u > 0.5;
 function setInsertion(s) {                              // s: how far the tip has gone in (mm along the duct)
   const t0 = thAt(-2.2), t1 = thAt(state.L + 0.3); const thTip = thAt(Math.min(s, state.L + 0.3));
@@ -344,9 +326,9 @@ const loc = (v) => () => coch.localToWorld(v.clone());
 label('Round window', () => rwWorld, [2]);
 label('Apex', loc(centre(TH).add(new THREE.Vector3(0, 1.2, 0))), [2]);
 label('Membrane', loc(frame(9.5).c), [2], 'hot');
-label('Electrode array', loc(arrPath(thAt(6)).c), [2, 3], '', () => unroll.u < 0.5 && insertion > 3);
-label('x<sub>1</sub> = 0', () => contacts[0] ? coch.localToWorld(contacts[0].mesh.position.clone()) : new THREE.Vector3(), [3]);
-label('x<sub>N</sub> = L', () => contacts.length ? coch.localToWorld(contacts[contacts.length - 1].mesh.position.clone()) : new THREE.Vector3(), [3]);
+label('Electrode array', loc(arrPath(thAt(6)).c), [2, 3], '', () => insertion > 3);
+label('x<sub>1</sub> = 0', () => contacts[0] ? coch.localToWorld(contacts[0].mesh.position.clone()) : new THREE.Vector3(), [3, 4]);
+label('x<sub>N</sub> = L', () => contacts.length ? coch.localToWorld(contacts[contacts.length - 1].mesh.position.clone()) : new THREE.Vector3(), [3, 4]);
 const _v = new THREE.Vector3();
 function drawLabels() {
   const w = wrap.clientWidth, h = wrap.clientHeight;
@@ -366,6 +348,7 @@ const STAGES = [
   { name: 'Ear', cap: '', pos: [60, 10, 430], tgt: [18, -6, -6], min: 90, max: 700, cut: -4, auto: false },
   { name: 'Cochlea', cap: 'Cut-away cochlea (≈2.6 turns). The array sits in the scala tympani.', pos: null, tgt: null, min: 9, max: 120, cut: -4, auto: false },
   { name: 'Array', cap: 'Contacts fire in turn. Green membrane = covered, red = dead zone.', pos: null, tgt: null, min: 4, max: 60, cut: -4, auto: false },
+  { name: 'Unroll', cap: '', pos: null, tgt: null, min: 10, max: 160, cut: -4, auto: false },
 ];
 function cochView(dist, side = 1) { // camera looking into the cut-away, from the apex side
   const ax = new THREE.Vector3(0, 1, 0).transformDirection(coch.matrixWorld);
@@ -380,11 +363,14 @@ export function goStage(i, instant = false) {
   if (i <= 1) { pos = new THREE.Vector3(...S.pos); tgt = new THREE.Vector3(...S.tgt); }
   else if (i === 2) { tgt = EAR.clone().add(new THREE.Vector3(0, -2.6, 0)); pos = cochView(25).add(new THREE.Vector3(0, -2.6, 0)); }
   else { tgt = EAR.clone().add(new THREE.Vector3(0, -1.6, 0)); pos = cochView(19).add(new THREE.Vector3(0, -1.6, 0)); }
+  if (i === 4) { buildStraight(pos, tgt); const D = camera.aspect < 1 ? 64 : 36; pos = tgt.clone().add(pos.clone().sub(tgt).normalize().multiplyScalar(D));
+    const upv = new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().lookAt(pos, tgt, camera.up), 1).multiplyScalar(-D * (camera.aspect < 1 ? 0.13 : 0.06)); pos.add(upv); tgt = tgt.clone().add(upv); }
   controls.autoRotate = S.auto; controls.minDistance = 0.01; controls.maxDistance = 1e5;
   cutTarget = S.cut;
-  if ((unroll.u > 0 || unroll.run) && !unroll.back) { unroll.run = null; setUnroll(0); }
+  if (i !== 4 && (unroll.u > 0 || unroll.run || unroll.pend)) { unroll.run = null; unroll.pend = false; setUnroll(0); }
   if (i === 2) { insAnim = null; setInsertion(0); }
   if (i === 3 && insertion < state.L) runInsertion(true);
+  if (i === 4) { insAnim = null; setInsertion(state.L + 0.3); if (unroll.u < 0.99) unroll.pend = true; }
   tw = { t: 0, dur: instant ? 0.001 : (i >= 2 && state.prev <= 1 ? 2.4 : 1.6), p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, S };
   transitioning = true; state.prev = i;
   camera.near = i <= 1 ? 1 : 0.05; camera.updateProjectionMatrix();
@@ -401,8 +387,8 @@ function screenAngle() { return (screen.orientation && screen.orientation.angle)
 function applyTilt(lr, fb) {              // lr, fb: degrees of left/right and front/back lean
   if (!tilt.on) return; tilt.seen = true;
   if (!tilt.base) tilt.base = { lr, fb };
-  tilt.tx = THREE.MathUtils.clamp((lr - tilt.base.lr) * 1.3, -40, 40) * Math.PI / 180;
-  tilt.ty = THREE.MathUtils.clamp((fb - tilt.base.fb) * 0.9, -25, 25) * Math.PI / 180;
+  tilt.tx = THREE.MathUtils.clamp((lr - tilt.base.lr) * 2.3, -55, 55) * Math.PI / 180;
+  tilt.ty = THREE.MathUtils.clamp((fb - tilt.base.fb) * 1.6, -35, 35) * Math.PI / 180;
 }
 function onOrient(e) { if (e.beta == null || e.gamma == null) return; tilt.gotOrient = true; const a = screenAngle(); let lr = e.gamma, fb = e.beta; if (a === 90) { lr = e.beta; fb = -e.gamma; } else if (a === -90 || a === 270) { lr = -e.beta; fb = e.gamma; } applyTilt(lr, fb); }
 function onMotion(e) { if (tilt.gotOrient) return; const g = e.accelerationIncludingGravity; if (!g || g.x == null) return; const lr = Math.atan2(g.x, Math.hypot(g.y, g.z)) * 180 / Math.PI * -1, fb = Math.atan2(g.y, g.z) * 180 / Math.PI; applyTilt(lr, fb); }
@@ -446,7 +432,7 @@ function loop() {
   cutNow += (cutTarget - cutNow) * Math.min(1, rawDt * 1.8);
   cutPlane.constant = cutNow; holoMats.forEach(m => m.uniforms.uCut.value.set(0, 0, -1, cutNow));
   if (headEdges) headEdges.material.opacity = 0.24 * headFade;
-  if (headDots) headDots.material.opacity = headFade * (0.08 + 0.22 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
+  if (headDots) headDots.material.opacity = 0 * headFade * (0.05 + 0.12 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
   ear.visible = cutNow < 60 || state.stage >= 1; context.visible = state.stage <= 1; context2.visible = state.stage <= 1;
   const k3 = Math.min(1, rawDt * 3); if (unroll.u === 0) bone.opacity += ((state.stage === 3 ? 0.07 : 0.3) - bone.opacity) * k3; if (unroll.u === 0) duct.opacity += ((state.stage === 3 ? 0.1 : 0.38) - duct.opacity) * k3;
   // camera tween
@@ -457,9 +443,8 @@ function loop() {
   }
   // insertion animation (game-like: contacts click in one by one)
   if (insAnim) { insAnim.t += rawDt; const s = Math.min(state.L + 0.3, insAnim.t * insAnim.speed); setInsertion(s); contacts.forEach(c => { const sc = c.x - (state.L - Math.min(s, state.L)); if (sc >= 0 && !c.inP) { c.inP = 1; c.pop = 1; } }); if (s >= state.L + 0.3) { insAnim = null; contacts.forEach(c => c.inP = 0); window.dispatchEvent(new Event('cim:inserted')); } }
-  if (unroll.pend && !tw) { unroll.pend = false; startUnroll(); }
-  if (unroll.back) { const b = unroll.back; b.t += rawDt; setUnroll(b.from * (1 - ease(Math.min(1, b.t / 1.1)))); if (b.t >= 1.1) { unroll.back = null; goStage(b.prev); } }
-  if (unroll.run) { unroll.run.t += rawDt; const k = ease(Math.min(1, Math.max(0, (unroll.run.t - 0.15) / 1.6))); setUnroll(k); if (unroll.run.t > 2.4) { const d = unroll.run.done; unroll.run = null; d && d(); } }
+  if (unroll.pend && !tw) { unroll.pend = false; unroll.run = { t: 0 }; }
+  if (unroll.run) { unroll.run.t += rawDt; const k = ease(Math.min(1, Math.max(0, (unroll.run.t - 0.15) / 1.6))); setUnroll(k); if (unroll.run.t > 2.4) unroll.run = null; }
   // firing sequence
   if (state.stage >= 2 && !insAnim) { fireT += dt; const per = state.stage === 3 ? 0.11 : 0.18; if (fireT > per) { fireT = 0; fireIdx = (fireIdx + 1) % Math.max(1, contacts.length); const c = contacts[fireIdx]; if (c) c.fire = 1; } }
   const hs = 2.4 / state.lam; // halo size follows the decay length 1/lambda
