@@ -381,15 +381,23 @@ const pod = new THREE.Mesh(new THREE.BoxGeometry(18, 12, 4, 2, 2, 2), silicone);
 
 /* ---------------- S_N field on the membrane + contact status ---------------- */
 let statusCache = null;
+const deadMul = new Float32Array(RIB + 1);   // >0 where the membrane is in a dead zone (too few electrodes): these vertices pulse red
+function pulseDeadZones(tSec) {
+  if (!statusCache || statusCache.okS || state.stage < 2) return;
+  const col = ribGeo.attributes.color, p = 0.5 + 0.5 * Math.sin(tSec * 6), g = 0.35 + 1.05 * p;   // saturated red flash (dark red -> bright red), like the contacts flash when R is too high
+  for (let i = 0; i <= RIB; i++) { const m = deadMul[i]; if (!m) continue; const v = m * g, r = RED.r * v, gg = RED.g * v * 0.35, b = RED.b * v * 0.35; col.setXYZ(2 * i, r, gg, b); col.setXYZ(2 * i + 1, r, gg, b); }
+  col.needsUpdate = true;
+}
 function updateField() {
   const { N, L, lam, Smin, Rmax } = state;
   const col = ribGeo.attributes.color; const c = new THREE.Color();
   const lowS = M.lowestS(N, L, lam), maxR = M.Rmax(N, L, lam), R = M.Rall(N, L, lam);
+  deadMul.fill(0);
   for (let i = 0; i <= RIB; i++) {
     const th = TH0 + (TH - TH0) * i / RIB, x = xOfTh(th);
     if (x < -0.3 || x > L + 0.3) c.setRGB(0.16, 0.2, 0.26);
     else { const s = M.S(Math.min(L, Math.max(0, x)), N, L, lam); const k = Math.min(1, Math.max(0, (s - Smin * 0.7) / (Smin * 0.6)));
-      if (s < Smin) c.copy(RED).multiplyScalar(0.9 + 0.3 * (1 - k)); else c.copy(GREEN).lerp(CYAN, Math.min(1, (s - Smin) / (Smin * 1.5))); }
+      if (s < Smin) { c.copy(RED).multiplyScalar(0.9 + 0.3 * (1 - k)); deadMul[i] = 0.9 + 0.3 * (1 - k); } else c.copy(GREEN).lerp(CYAN, Math.min(1, (s - Smin) / (Smin * 1.5))); }
     col.setXYZ(2 * i, c.r, c.g, c.b); col.setXYZ(2 * i + 1, c.r, c.g, c.b);
   }
   col.needsUpdate = true;
@@ -549,6 +557,7 @@ function loop() {
     const s = hs * (0.55 + 0.45 * c.fire) * (1 + c.pop * 0.6); c.halo.scale.set(s, s, s);
     c.mesh.material.emissive.copy(c.over ? RED : CYAN).multiplyScalar(c.fire * 0.9 + c.pop);
   }
+  pulseDeadZones(performance.now() / 1000);
   controls.update();
   tilt.x += (tilt.tx - tilt.x) * Math.min(1, dt * 6); tilt.y += (tilt.ty - tilt.y) * Math.min(1, dt * 6);
   // apply tilt as a temporary orbit offset (does not fight the touch controls)
