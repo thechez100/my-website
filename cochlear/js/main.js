@@ -1,4 +1,4 @@
-import * as H from './hero.js?v=7';
+import * as H from './hero.js?v=8';
 import { buildModels } from './viz.js';
 
 const $ = s => document.querySelector(s);
