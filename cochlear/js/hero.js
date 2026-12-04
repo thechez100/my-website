@@ -91,7 +91,6 @@ function holo(color, opacity, extra = {}) {
         float cut=uCutGlow*smoothstep(2.2,0.0,abs(dot(uCut.xyz,vW)+uCut.w));
         vec3 col=uColor*(0.05+0.9*fr+0.05*scan+0.45*band+uShade*0.55*pow(lam,1.6))+vec3(0.75,1.0,1.0)*cut*1.2;
         float a=uOpacity*(0.015+0.75*fr+0.03*scan+0.2*band+uShade*0.35*pow(lam,1.6))+cut*0.8*uOpacity;
-        a*=smoothstep(-168.0,-115.0,vW.y);
         gl_FragColor=vec4(col,clamp(a,0.0,1.0));
       }`,
     transparent: true, depthWrite: false, depthTest: extra.depthTest ?? true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clipping: true,
@@ -112,17 +111,17 @@ async function loadHead() {
   const off = 8 + nv * 6; const idx = nv < 65536 ? new Uint16Array(buf, off, nf * 3) : new Uint32Array(buf, off, nf * 3);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
-  const gf = g;   // smooth normals: a sculpted look
+  const gf = g;
   // depth pre-pass: only the nearest skin surface glows, so the face reads clearly
   const pre = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide, clippingPlanes: [cutPlane], polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
   pre.renderOrder = -1; headGroup.add(pre);
-  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.6, { shade: 1.35 })); headGroup.add(skin); holoMats.push(skin.material);
+  const skin = new THREE.Mesh(gf, holo('#35e0f0', 0.62, { shade: 1 })); headGroup.add(skin); holoMats.push(skin.material);
   const skull = new THREE.Mesh(gf, holo('#9fe9ff', 0.16)); skull.scale.setScalar(0.92); skull.position.set(0, 4, -4); headGroup.add(skull); holoMats.push(skull.material);
   // point dust on the skin
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.8, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.9, sizeAttenuation: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, clippingPlanes: [cutPlane] }));
   headGroup.add(pts); headDots = pts;
 }
-let headDots, headEdges;
+let headDots;
 
 /* brain: displaced ellipsoid with gyri, two hemispheres */
 function brain() {
@@ -431,8 +430,7 @@ function loop() {
   // slice sweep
   cutNow += (cutTarget - cutNow) * Math.min(1, rawDt * 1.8);
   cutPlane.constant = cutNow; holoMats.forEach(m => m.uniforms.uCut.value.set(0, 0, -1, cutNow));
-  if (headEdges) headEdges.material.opacity = 0.24 * headFade;
-  if (headDots) headDots.material.opacity = 0 * headFade * (0.05 + 0.12 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
+  if (headDots) headDots.material.opacity = headFade * (0.08 + 0.22 * Math.min(1, Math.max(0, (cutNow - 20) / 100)));
   ear.visible = cutNow < 60 || state.stage >= 1; context.visible = state.stage <= 1; context2.visible = state.stage <= 1;
   const k3 = Math.min(1, rawDt * 3); if (unroll.u === 0) bone.opacity += ((state.stage === 3 ? 0.07 : 0.3) - bone.opacity) * k3; if (unroll.u === 0) duct.opacity += ((state.stage === 3 ? 0.1 : 0.38) - duct.opacity) * k3;
   // camera tween
