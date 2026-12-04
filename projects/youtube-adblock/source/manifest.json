@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "YT Quiet (personal adblocker)",
+  "version": "1.0.0",
+  "description": "Hides YouTube ad slots, strips ads from player data, and skips/mutes video ads that slip through.",
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["content.js"],
+      "css": ["hide.css"],
+      "run_at": "document_start"
+    }
+  ]
+}

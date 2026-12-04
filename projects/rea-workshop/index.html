@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reverse Engineer Anything kit · Elias Chi-Tovar</title>
+  <link rel="stylesheet" href="../../css/style.css">
+</head>
+<body>
+  <main class="wrap doc">
+    <a class="back" href="../../">← Back to the tree</a>
+    <h1>Reverse Engineer Anything kit</h1>
+    <p class="sub">A setup kit and quest list for the AI4U club workshop at the University of Utah (October 2026).</p>
+
+    <p><strong>REA</strong> (<code>rea-agents</code> on npm) is an MCP server: it gives Claude Code tools to connect to a Chrome window and inspect how a website, desktop app or game actually works. The workshop's goal was to look under the hood of real software, explain the clever part, then rebuild it in your own code.</p>
+
+    <h2>What's in the kit</h2>
+    <table>
+      <tr><th>File</th><th>What it does</th></tr>
+      <tr><td><a href="kit/setup-windows.ps1">setup-windows.ps1</a></td><td>One script that installs the right Node.js version, Claude Code and the REA MCP server, then writes a Chrome launcher. Safe to re-run: each step skips itself when already done.</td></tr>
+      <tr><td><a href="kit/start-rea-chrome.bat">start-rea-chrome.bat</a></td><td>Opens Chrome with remote debugging on port 9222 in a separate profile, so REA can see the page.</td></tr>
+      <tr><td><a href="kit/prompts.md">prompts.md</a></td><td>Quest prompts: websites, Electron apps, game mechanics, and a mashup that combines two open-source Godot demos into one game.</td></tr>
+    </table>
+
+    <h2>What I learned</h2>
+    <ul>
+      <li>How MCP servers plug new tools into an AI agent.</li>
+      <li>How the Chrome DevTools Protocol lets a program read a live page.</li>
+      <li>Version pinning matters: the workshop slides listed the wrong Node.js version, and the script checks the real requirement.</li>
+    </ul>
+  </main>
+  <footer><div class="wrap">Elias Chi-Tovar</div></footer>
+</body>
+</html>
