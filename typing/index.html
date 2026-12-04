@@ -155,7 +155,11 @@
     canvas.width = 100;
     canvas.height = 140;
     var ctx = canvas.getContext("2d");
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    var isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var accentColor = isDark ? "#5cc493" : "#2f7d5b";
+    var inkColor = isDark ? "#e8ece9" : "#1d2320";
+
+    ctx.fillStyle = accentColor;
 
     var headSize = 20 + lvl * 1.5;
     var bodyH = 30 + lvl * 1.5;
@@ -169,7 +173,7 @@
     ctx.fillRect(50 - 8, 10 + headSize + bodyH, 7, legLen);
     ctx.fillRect(50 + 2, 10 + headSize + bodyH, 7, legLen);
 
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+    ctx.fillStyle = inkColor;
     ctx.fillRect(50 - headSize/2 + 4, 15, 4, 4);
     ctx.fillRect(50 + headSize/2 - 8, 15, 4, 4);
 

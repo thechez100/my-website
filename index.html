@@ -26,7 +26,7 @@
 
   <main class="wrap">
     <section class="hero">
-      <h1>Elias Chi-Tovar</h1>
+      <h1>Elias Ki'ol Chi-Tovar</h1>
       <p class="tag">Biomedical engineering student at the University of Utah, building toward neurotech. I learn by making things, and this is where I keep them.</p>
       <div class="chips">
         <!-- LINKEDIN: replace the href below with your profile URL, e.g. https://www.linkedin.com/in/your-name -->
@@ -39,10 +39,9 @@
 
     <section id="tree-section">
       <h2>Tree of Knowledge</h2>
-      <p class="lede">Each branch is a field I'm growing in, and each leaf is a project or skill. Hover to trace a branch; click a leaf to open it.</p>
+      <p class="lede">An interactive exploration of my learning journey, interests, and projects.</p>
       <div class="tree-card">
-        <svg id="tree" role="img" aria-label="Tree of Knowledge: topics and projects"></svg>
-        <aside class="panel" id="tree-panel" aria-live="polite"></aside>
+        <iframe src="knowledge-tree.html" style="width: 100%; height: 800px; border: none; border-radius: 14px; background: var(--surface);" title="Interactive Tree of Knowledge"></iframe>
       </div>
     </section>
 
@@ -103,7 +102,6 @@
     <div class="wrap">Built with plain HTML, CSS and JavaScript, with Claude as a pair programmer. Hosted on GitHub Pages.</div>
   </footer>
 
-  <script src="js/tree-data.js"></script>
-  <script src="js/tree.js"></script>
+  <!-- Tree visualization replaced with embedded knowledge-tree.html iframe -->
 </body>
 </html>

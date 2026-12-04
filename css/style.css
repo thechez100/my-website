@@ -1,33 +1,32 @@
 :root {
-  --bg: #f7f6f2;
-  --surface: #ffffff;
-  --ink: #1d2320;
-  --muted: #5d6762;
-  --line: #e2e0d8;
-  --accent: #2f7d5b;
-  --accent-soft: #e3f0e9;
+  --bg: #0a0e14;
+  --surface: #131a24;
+  --ink: #e0e6ed;
+  --muted: #8892a0;
+  --line: #1f2937;
+  --accent: #00d4ff;
+  --accent-soft: #001f33;
   --trunk: #7a5c43;
-  --radius: 14px;
+  --radius: 10px;
   --max: 1040px;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Fira Code", "JetBrains Mono", "SF Mono", Monaco, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --bg: #121614;
-    --surface: #1a201d;
-    --ink: #e8ece9;
-    --muted: #9aa59f;
-    --line: #2a322e;
-    --accent: #5cc493;
-    --accent-soft: #1f3329;
-    --trunk: #a88466;
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --ink: #1a2332;
+    --muted: #667085;
+    --line: #e5e7eb;
+    --accent: #0066cc;
+    --accent-soft: #e0eeff;
   }
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6; }
-a { color: var(--accent); }
-a:hover { text-decoration-thickness: 2px; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6; overflow-x: hidden; }
+a { color: var(--accent); transition: all 0.2s ease; }
+a:hover { text-decoration-thickness: 2px; opacity: 0.8; }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
 
 header.site {
@@ -89,9 +88,9 @@ section .lede { color: var(--muted); margin: 0 0 20px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px;
-  text-decoration: none; color: var(--ink); display: block; transition: border-color .15s, transform .15s;
+  text-decoration: none; color: var(--ink); display: block; transition: all .25s ease;
 }
-a.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+a.card:hover { border-color: var(--accent); transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0, 212, 255, 0.15); }
 .card .meta { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .card h3 { margin: 6px 0 6px; font-size: 1.1rem; }
 .card p { margin: 0; color: var(--muted); font-size: .95rem; }
