@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pocket Scan</title>
-<meta name="claude:search" content="A phone document scanner that turns photos of pages into compact files. It has three modes: Text (just the words, with tables kept for AI), Illustrative (clean page with sketches on a flat background, white, paper-coloured, custom or inverted dark) and Scan (black and white or compressed colour). Pages collect into folders that export as PDF, TXT, Markdown, JPG, PNG or ZIP. Similar to CamScanner, Adobe Scan or Google Lens text capture.">
+<meta name="claude:search" content="A phone document scanner that turns photos of pages into compact files. It has three modes: Text (just the words, with tables kept for AI), Illustrative (clean page with sketches on a flat background, white, paper-coloured, custom or inverted dark) and Scan (black and white or compressed colour). Pages collect into searchable folders that export as PDF, TXT, Markdown, a dictionary glossary table, JPG, PNG or ZIP. Similar to CamScanner, Adobe Scan or Google Lens text capture.">
 <meta name="theme-color" content="#13242e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -105,6 +105,26 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
 .help{border:2px solid var(--acc);border-radius:12px;padding:12px 14px;margin-top:12px;background:var(--bg)}
 .help b{display:block;margin-bottom:4px}
 .help p{margin:4px 0;font-size:14px}
+.search{display:flex;gap:8px;margin-top:16px}
+.search input{flex:1;min-height:48px;border:2px solid var(--ink);border-radius:12px;padding:8px 14px;background:var(--card);font-size:16px}
+.res{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.res button{width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;min-height:44px}
+.res b{display:block;font-size:13px;color:var(--brown)}
+.res span{font-size:14px}
+.res mark{background:#d6127e33;color:inherit;border-radius:3px}
+#review{position:fixed;left:8px;right:8px;bottom:8px;z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px;display:flex;gap:10px;align-items:center;max-width:620px;margin:0 auto;box-shadow:0 6px 24px #0005}
+#review img{width:54px;height:70px;object-fit:cover;border-radius:6px;background:#fff3;flex:none}
+#review .t{flex:1 1 90px;font-size:14px;line-height:1.3;font-weight:600}
+body:has(#review:not([hidden])) #toast{bottom:104px}
+#review button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:10px;min-height:44px;padding:4px 12px;font-weight:600}
+#review button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.lastshot{width:58px;height:76px;border-radius:8px;border:2px solid #fff;background:#222 center/cover no-repeat;padding:0}
+.lastshot[hidden]{display:none}
+#peek{position:absolute;inset:0;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;z-index:3}
+#peek img{max-width:100%;max-height:calc(100dvh - 170px);object-fit:contain}
+.reader{margin-top:10px;font-size:14px}
+.reader summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+.reader input{width:100%;min-height:44px;border:1.5px solid var(--ink);border-radius:10px;padding:6px 10px;background:var(--card);font-size:16px;margin:6px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -146,7 +166,19 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
     <div class="toggles">
       <label><input type="checkbox" id="autocrop" checked> Auto-crop page edges</label>
       <label><input type="checkbox" id="ocrScan"> Read text in Scan mode too</label>
+      <label><input type="checkbox" id="compact"> Compact pages (smaller files)</label>
     </div>
+    <div class="opts" id="optKind">
+      <span class="lbl">Page content</span>
+      <button class="chip" type="button" data-kind="general">General text</button>
+      <button class="chip" type="button" data-kind="dict">Dictionary or word list</button>
+    </div>
+    <details class="reader" id="reader" hidden>
+      <summary id="readerSum">Text reader: on-device (basic)</summary>
+      <p class="note">On this web version, pages are read on your phone, which is free but rough on small print, columns and tables. For dictionary-grade text, paste a Claude API key from console.anthropic.com. Each page then costs about 3 cents and is read by Claude. The key stays on this device only.</p>
+      <input type="password" id="apiKey" autocomplete="off" placeholder="sk-ant-… (optional)" aria-label="Claude API key">
+      <div class="row"><button class="btn" type="button" id="keySave">Save key</button><button class="btn" type="button" id="keyClear">Remove key</button></div>
+    </details>
     <div class="help" id="camHelp" hidden>
       <b>The camera can't be opened in this window</b>
       <p id="camHelpTxt">This window doesn't allow webcam access, so Pocket Scan can't take a photo here. You can still add pages from photos you already have.</p>
@@ -154,6 +186,8 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
     </div>
   </div>
 
+  <div class="search"><input id="q" type="search" placeholder="Search every folder (words, Maya or Spanish)" aria-label="Search scans" autocomplete="off"></div>
+  <ul class="res" id="results"></ul>
   <h2>Pages <small id="hint">Tap a page to view, fix the crop, rotate, edit text or change its mode.</small></h2>
   <div class="grid" id="pages"></div>
   <div class="empty" id="empty">No pages yet. Tap <b>Scan page</b>, take the photo, then tap it again for the next page. Every page lands in this folder.</div>
@@ -167,6 +201,8 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
     <button class="ex" type="button" data-x="zip"><b>Whole folder .zip</b><span>Images, PDF, text in one</span></button>
     <button class="ex" type="button" data-x="jpg"><b>Images .jpg</b><span>Smallest picture files</span></button>
     <button class="ex" type="button" data-x="png"><b>Images .png</b><span>Crisp, lossless pages</span></button>
+    <button class="ex" type="button" data-x="tsv"><b>Glossary .tsv</b><span>Every dictionary entry, one per line</span></button>
+    <button class="ex" type="button" data-x="lib"><b>Library .md</b><span>All folders' text in one small, searchable file</span></button>
     <button class="ex" type="button" data-x="copy"><b>Copy text</b><span>Paste straight into a chat</span></button>
   </div>
   <p class="note" id="where"></p>
@@ -184,6 +220,8 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
     <div id="vTxt" hidden><textarea id="vText" aria-label="Page text" placeholder="Text appears here once the page is read."></textarea><p class="note" id="vOcr"></p></div>
     <div id="vCrop" hidden><div class="stage" id="cropStage"><canvas id="cropCv"></canvas></div><p class="note">Drag the four corners onto the page edges, then Apply.</p></div>
     <div class="row" id="vRowImg">
+      <button class="btn" type="button" id="vRetake">Retake photo</button>
+      <input class="vh" type="file" id="retakeIn" accept="image/*" capture="environment">
       <button class="btn" type="button" id="vRot">Rotate</button>
       <select class="btn" id="vMode" aria-label="Mode for this page"><option value="text">Text mode</option><option value="illus">Illustrative</option><option value="scan">Scan</option></select>
       <button class="btn" type="button" id="vLeft">Move earlier</button>
@@ -203,7 +241,8 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
 <dialog id="live" aria-label="Camera">
   <div class="dh"><b id="liveCount">Camera</b><button type="button" id="liveDone">Done</button></div>
   <div class="db"><video id="liveVid" playsinline muted autoplay></video><div class="flash" id="flash"></div>
-    <div class="shut"><button class="btn" type="button" id="liveFlip">Switch camera</button><button class="shutter" type="button" id="liveShot" aria-label="Take photo"></button><button class="btn" type="button" id="livePick">Photos</button></div>
+    <div class="shut"><button class="btn" type="button" id="liveFlip">Switch camera</button><button class="shutter" type="button" id="liveShot" aria-label="Take photo"></button><button class="btn" type="button" id="livePick">Photos</button><button class="lastshot" type="button" id="liveLast" aria-label="Preview last photo" hidden></button><button class="btn" type="button" id="liveRetake" hidden>Retake last</button></div>
+    <div id="peek" hidden><img id="peekImg" alt="Last photo"><div class="row"><button class="btn" type="button" id="peekKeep">Keep</button><button class="btn" type="button" id="peekRetake">Retake</button></div></div>
   </div>
 </dialog>
 
@@ -212,6 +251,7 @@ textarea{width:100%;min-height:46dvh;border:1.5px solid var(--line);border-radiu
   <div class="db"><ul class="lib" id="libList"></ul><p class="note" id="libNote"></p></div>
 </dialog>
 
+<div id="review" hidden><img id="revImg" alt=""><div class="t" id="revTxt">Page added</div><button type="button" id="revRetake">Retake</button><button type="button" id="revView">View</button><button type="button" class="go" id="revNext">Next</button><button type="button" id="revX" aria-label="Close">×</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -232,7 +272,7 @@ function localStamp(d = new Date()) { const p = n => String(n).padStart(2, '0');
 const safeName = s => (s || 'scan').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'scan';
 
 /* ================= settings ================= */
-const DEF = { mode: 'text', bg: 'white', custom: '#1e3a5f', sc: 'bw', autocrop: true, ocrScan: false, folderId: null };
+const DEF = { mode: 'text', bg: 'white', custom: '#1e3a5f', sc: 'bw', autocrop: true, ocrScan: false, compact: false, kind: 'general', folderId: null };
 let set = { ...DEF };
 try { Object.assign(set, JSON.parse(localStorage.getItem('pocketscan.set') || '{}')); } catch {}
 const hot = self.claude?.hot;
@@ -259,7 +299,7 @@ function dbAll() {
 }
 let saveQ = Promise.resolve();
 function dbPut(f) {
-  const rec = { id: f.id, name: f.name, created: f.created, updated: Date.now(), pages: f.pages.map(p => ({ id: p.id, src: p.src, w: p.w, h: p.h, quad: p.quad, rot: p.rot, mode: p.mode, opt: p.opt, out: p.out, outType: p.outType, ocrImg: p.ocrImg, thumb: p.thumb, text: p.text, ocr: p.ocr === 'running' || p.ocr === 'queued' ? 'queued' : p.ocr })) };
+  const rec = { id: f.id, name: f.name, created: f.created, updated: Date.now(), pages: f.pages.map(p => ({ id: p.id, src: p.src, w: p.w, h: p.h, quad: p.quad, rot: p.rot, mode: p.mode, kind: p.kind, ocrW: p.ocrW, opt: p.opt, out: p.out, outType: p.outType, ocrImg: p.ocrImg, thumb: p.thumb, text: p.text, ocr: p.ocr === 'running' || p.ocr === 'queued' ? 'queued' : p.ocr })) };
   mem.set(f.id, rec);
   if (!idb) return;
   saveQ = saveQ.then(() => new Promise(res => { try { const t = idb.transaction('folders', 'readwrite'); t.objectStore('folders').put(rec); t.oncomplete = res; t.onerror = res; t.onabort = res; } catch { res(); } }));
@@ -465,7 +505,7 @@ async function renderPage(p) {
   await tick();
   let q = p.quad || [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]];
   { const cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4; q = q.map(([x, y]) => [x + (cx - x) * 0.012, y + (cy - y) * 0.012]); }
-  const mode = p.mode, maxSide = mode === 'scan' && p.opt.sc === 'color' ? 1700 : 2000;
+  const mode = p.mode, maxSide = p.opt.compact ? 1400 : mode === 'scan' && p.opt.sc === 'color' ? 1700 : 2000;
   cv = rotate(warp(cv, q, maxSide), p.rot || 0);
   await tick();
   const A = analyse(cv), { w, h, nm, m } = A, n = w * h;
@@ -503,18 +543,20 @@ async function renderPage(p) {
   const g = canvas(w, h), gx = g.getContext('2d'), gd = gx.createImageData(w, h);
   for (let i = 0, j = 0; i < n; i++, j += 4) { let v = (nm[i] - 30) * 255 / 200; gd.data[j] = gd.data[j + 1] = gd.data[j + 2] = v; gd.data[j + 3] = 255; }
   gx.putImageData(gd, 0, 0);
-  p.ocrImg = await toBlob(scaleTo(g, 1600), 'image/jpeg', 0.8);
+  const og = scaleTo(g, 1600); p.ocrW = og.width; p.ocrImg = await toBlob(og, 'image/jpeg', 0.8);
   const th = scaleTo(out, 260); p.thumb = th.toDataURL('image/jpeg', 0.7);
   p.ow = w; p.oh = h;
 }
 
 /* ================= reading text (Claude, or on-device fallback) ================= */
 const RULES_COMMON = `- Output ONLY the transcription. No preface, no notes about the task.
-- Ignore photographs, illustrations, logos, decorative borders, stamps, watermarks, running headers, page numbers, and stray marks or fragmentary labels that carry no meaning.
-- Tables: reproduce every cell as a Markdown pipe table (header row, then a |---| separator row). Keep numbers, units and empty cells exactly.
+- Multi-column pages: read each column top to bottom, left column first, then the next. Never join words across columns. Side-by-side boxed lists are separate columns.
+- Ignore photographs, illustrations, logos, decorative borders, stamps, watermarks, running headers, page numbers, thumb-index tabs, letters printed sideways along the page edges, text bleeding in from a facing page, and stray marks or fragmentary labels that carry no meaning.
+- Tables: reproduce every cell as a Markdown pipe table (header row, then a |---| separator row). Keep numbers, units and empty cells exactly. A chart of letters (such as an alphabet table) is a table.
 - Charts and graphs: write "[Chart: <type> - <title>]", then each axis (name, unit, range) and the data as a Markdown table or "label: value" lines, estimating values from the plot where needed and marking estimates with ~, so the chart can be redrawn.
 - Diagrams whose labels carry meaning: "[Diagram: <one-line description>]" followed by its labels and how they connect.
-- Copy the original language exactly. Never translate, modernise or correct spelling. Keep every diacritic, apostrophe and glottal-stop mark (for example Yucatec Maya k', ch', ts', p', or Spanish accents).
+- Footnotes: keep them after the main text, each starting "[Footnote] ".
+- Copy the original language exactly. Never translate, modernise or correct spelling. Keep every accent (á é í ó ú ü ñ) and write every glottal stop or apostrophe as a straight ' (for example Yucatec Maya k'áax, ts'íit, ch'o', ja').
 - Unreadable words: [illegible]. A page with no text at all: [no text]`;
 const PROMPT_TEXT = `You are a document transcription engine. Transcribe the text on this scanned page as plain text.
 - No bold, italics, Markdown headings or decorative characters. Put each heading on its own line.
@@ -524,6 +566,14 @@ const PROMPT_LAYOUT = `You are a document transcription engine. Transcribe the t
 - Keep the page's line breaks. Use leading spaces to show indentation and blank lines to show vertical gaps.
 - No bold or italics markup. Where a figure, sketch or picture sits, write "[Figure: <short description>]" on its own line at that position.
 ${RULES_COMMON}`;
+const PROMPT_DICT = `You are transcribing a page of a dictionary, glossary or word list. Output each entry on its own line as: term<TAB>meaning
+- term: the headword exactly as printed, with spelling variants separated by ", ". meaning: the gloss or definition exactly as printed, keeping "//" sense separators, labels such as (s.) or Clas. Num., and examples.
+- Numbered lists (for example "Jun 1"): term is the word, meaning is the number.
+- A section title (for example "Xooko'ob / Números") goes on its own line starting with "## ".
+- Finish the left column before starting the right column. Each boxed list is its own section.
+- Running prose on the page (introductions, usage notes) is transcribed as plain paragraphs, not as entries.
+${RULES_COMMON}`;
+const promptFor = p => p.kind === 'dict' ? PROMPT_DICT : p.mode === 'illus' ? PROMPT_LAYOUT : PROMPT_TEXT;
 let sampleP = null, tessP = null;
 function getSample() {
   if (!sampleP) sampleP = (async () => {
@@ -535,16 +585,16 @@ function getSample() {
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
 function getTess() {
   if (!tessP) tessP = (async () => {
-    try { await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'); const w = await self.Tesseract.createWorker('eng+spa'); return w; } catch { return null; }
+    try { await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'); const w = await self.Tesseract.createWorker('spa+eng'); return w; } catch { return null; }
   })();
   return tessP;
 }
-function cleanText(s, layout) {
-  s = String(s || '').replace(/\r/g, '');
+function cleanText(s, layout, dict) {
+  s = String(s || '').replace(/\r/g, '').replace(/([A-Za-zÀ-ÿ])[\u2019\u2018\u02bc\u00b4`]/g, "$1'");
   s = s.replace(/^```[a-z]*\n?|\n?```$/g, '');
-  s = s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[\s(])[*_](\S[^*_\n]*?)[*_](?=[\s).,;:!?]|$)/gm, '$1$2').replace(/^#{1,6}\s+/gm, '');
+  s = s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[\s(])[*_](\S[^*_\n]*?)[*_](?=[\s).,;:!?]|$)/gm, '$1$2').replace(dict ? /^#{3,6}\s+/gm : /^#{1,6}\s+/gm, dict ? '## ' : '');
   s = s.replace(/[ \t]+$/gm, '');
-  if (!layout) s = s.split('\n').map(l => l.trimStart().startsWith('|') ? l : l.replace(/[ \t]{2,}/g, ' ').trim()).join('\n');
+  if (!layout) s = s.split('\n').map(l => l.trimStart().startsWith('|') ? l : dict && l.includes('\t') ? l.split('\t').map(x => x.replace(/ {2,}/g, ' ').trim()).join('\t') : l.replace(/[ \t]{2,}/g, ' ').trim()).join('\n');
   return s.replace(/\n{3,}/g, '\n\n').trim();
 }
 let ocrActive = 0; const ocrWait = [];
@@ -555,17 +605,51 @@ async function pumpOCR() {
     ocrActive++; runOCR(p).finally(() => { ocrActive--; persist(); drawPages(); refreshViewer(); pumpOCR(); });
   }
 }
+function getKey() { try { return localStorage.getItem('pocketscan.key') || ''; } catch { return ''; } }
+async function b64(blob) { const a = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+async function claudeAPI(prompt, blob, key) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+    body: JSON.stringify({ model: 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default', messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await b64(blob) } }, { type: 'text', text: prompt }] }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(r.status === 401 ? 'The Claude API key was not accepted' : r.status === 429 ? 'rate_limited' : (j?.error?.message || 'Claude API error ' + r.status)); e.code = r.status === 429 ? 'rate_limited' : 'api'; throw e; }
+  if (j.stop_reason === 'refusal') throw new Error('Claude declined to read this page');
+  return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+}
+/* on-device reading: keep confident lines, drop margin junk, rejoin paragraphs */
+function tessText(data, W, layout) {
+  const letters = t => (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+  const out = [];
+  for (const b of data.blocks || []) for (const para of b.paragraphs || []) {
+    const lines = [];
+    for (const ln of para.lines || []) {
+      let ws = (ln.words || []).slice();
+      const bad = w => w.confidence < 45 || (W && (w.bbox.x1 < W * 0.07 || w.bbox.x0 > W * 0.93)) || (letters(w.text) === 0 && !/\d/.test(w.text));
+      while (ws.length && bad(ws[0])) ws.shift();
+      while (ws.length && bad(ws[ws.length - 1])) ws.pop();
+      const t = ws.map(w => w.text).join(' ').trim();
+      const conf = ws.length ? ws.reduce((a, w) => a + w.confidence, 0) / ws.length : 0;
+      if (t.length < 3 || conf < 55 || letters(t) / t.replace(/\s/g, '').length < 0.6) continue;
+      lines.push(t.replace(/([A-Za-zÀ-ÿ])[\u201d"](?=[\s,.;:)]|$)/g, "$1'"));
+    }
+    if (!lines.length) continue;
+    out.push(layout ? lines.join('\n') : lines.join('\n').replace(/-\n(?=[a-zà-ÿ])/g, '').replace(/\n/g, ' '));
+  }
+  return out.join('\n\n');
+}
 async function runOCR(p) {
   p.ocr = 'running'; drawPages();
-  const layout = p.mode === 'illus';
-  const s = await getSample();
-  if (s) {
+  const layout = p.mode === 'illus' && p.kind !== 'dict', dict = p.kind === 'dict', prompt = promptFor(p);
+  const s = await getSample(), key = s ? '' : getKey();
+  if (s || key) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await s(layout ? PROMPT_LAYOUT : PROMPT_TEXT, { images: [p.ocrImg], modelTier: 'default' });
-        p.text = cleanText(r.text, layout); p.engine = 'Claude'; p.ocr = 'done'; p.err = ''; return;
+        const txt = s ? (await s(prompt, { images: [p.ocrImg], modelTier: 'default' })).text : await claudeAPI(prompt, p.ocrImg, key);
+        p.text = cleanText(txt, layout, dict); p.engine = 'Claude'; p.ocr = 'done'; p.err = ''; return;
       } catch (e) {
-        if (e?.code === 'rate_limited' && attempt === 0) { p.err = 'Busy, retrying shortly'; drawPages(); await sleep(15000); continue; }
+        if ((e?.code === 'rate_limited' || e?.message === 'rate_limited') && attempt === 0) { p.err = 'Busy, retrying shortly'; drawPages(); await sleep(15000); continue; }
         p.ocr = 'error'; p.err = e?.code === 'not_granted' ? 'Claude reading was not allowed. Tap Read text again to allow it.' : (e?.message || 'Could not read this page'); return;
       }
     }
@@ -573,8 +657,11 @@ async function runOCR(p) {
   }
   const t = await getTess();
   if (t) {
-    try { const r = await t.recognize(p.ocrImg); p.text = cleanText(r.data.text, layout); p.engine = 'on-device'; p.ocr = 'done'; p.err = ''; return; }
-    catch (e) { p.ocr = 'error'; p.err = 'On-device reading failed'; return; }
+    try {
+      const r = await t.recognize(p.ocrImg, {}, { text: true, blocks: true });
+      const txt = r.data.blocks ? tessText(r.data, p.ocrW, layout) : r.data.text;
+      p.text = cleanText(txt, layout, false); p.engine = 'on-device (basic)'; p.ocr = 'done'; p.err = ''; return;
+    } catch (e) { p.ocr = 'error'; p.err = 'On-device reading failed'; return; }
   }
   p.ocr = 'error'; p.err = 'Text reading is not available in this view. Open Pocket Scan in the Claude app or claude.ai.';
 }
@@ -595,15 +682,16 @@ function process(p, reocr = true) {
 async function addFiles(files) {
   const list = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|gif|bmp)$/i.test(f.name));
   if (!list.length) return;
-  const mode = set.mode, opt = { bg: set.bg, custom: set.custom, sc: set.sc }, ac = set.autocrop;
+  const mode = set.mode, kind = set.kind, opt = { bg: set.bg, custom: set.custom, sc: set.sc, compact: set.compact }, ac = set.autocrop, made = [];
   toast(list.length > 1 ? `Adding ${list.length} pages…` : 'Processing page…');
   for (const f of list) {
     try {
       const im = await importFile(f);
-      const p = { id: uid(), src: im.src, w: im.w, h: im.h, quad: ac ? detectQuad(im.cv) : null, rot: 0, mode, opt: { ...opt }, text: '', ocr: 'none' };
-      F.pages.push(p); drawPages(); process(p);
+      const p = { id: uid(), src: im.src, w: im.w, h: im.h, quad: ac ? detectQuad(im.cv) : null, rot: 0, mode, kind, opt: { ...opt }, text: '', ocr: 'none' };
+      F.pages.push(p); made.push(p); drawPages(); process(p);
     } catch (e) { toast('Could not open one photo: ' + (e?.message || 'unknown format')); }
   }
+  return made;
 }
 
 /* ================= exports ================= */
@@ -615,6 +703,21 @@ function aiPack() {
   const date = new Date().toLocaleString();
   let s = `# ${F.name}\n\nScanned ${date} with Pocket Scan, ${F.pages.length} page(s).\nEach page's text is below. Tables are Markdown pipe tables, charts are given as data, [Figure: …] marks a drawing that is included as an image in the folder/PDF.\n`;
   F.pages.forEach((p, i) => { s += `\n## Page ${i + 1} (${{ text: 'text', illus: 'illustrative', scan: 'scan' }[p.mode]})\n\n${textOf(p, i) || '[no text read]'}\n`; if (p.mode !== 'text') s += `\nImage: pages/page-${String(i + 1).padStart(3, '0')}.${p.outType} in the folder ZIP, and page ${i + 1} of the PDF\n`; });
+  return s;
+}
+function glossRows(folder) {
+  const rows = [];
+  folder.pages.forEach((p, i) => { let sec = ''; for (const l of (p.text || '').split('\n')) { if (l.startsWith('## ')) { sec = l.slice(3).trim(); continue; } const k = l.indexOf('\t'); if (k > 0) rows.push([l.slice(0, k).trim(), l.slice(k + 1).trim(), sec, folder.name, i + 1]); } });
+  return rows;
+}
+const tsvCell = v => String(v).replace(/[\t\n\r]+/g, ' ');
+function glossTSV(folders) { return ['term\tmeaning\tsection\tfolder\tpage', ...folders.flatMap(glossRows).map(r => r.map(tsvCell).join('\t'))].join('\n') + '\n'; }
+async function allFolders() { const all = await dbAll(); const m = new Map(all.map(f => [f.id, f])); m.set(F.id, F); return [...m.values()].sort((a, b) => (a.created || 0) - (b.created || 0)); }
+async function libraryMD() {
+  const fs = await allFolders(), now = new Date().toLocaleString();
+  let s = `# Pocket Scan library\n\nExported ${now}. ${fs.length} folder(s), ${fs.reduce((a, f) => a + f.pages.length, 0)} page(s).\nHow to use: every page starts with a line "=== <folder> · p<N> ===". Search for a word to jump to it. Dictionary entries are "term<TAB>meaning" lines. Tables are Markdown pipe tables.\n\n## Contents\n`;
+  for (const f of fs) s += `- ${f.name}: ${f.pages.length} page(s)\n`;
+  for (const f of fs) f.pages.forEach((p, i) => { s += `\n=== ${f.name} · p${i + 1} ===\n\n${(p.text || '[no text read]').trim()}\n`; });
   return s;
 }
 async function blobToJpeg(blob, q = 0.82) { const im = await decode(blob); const c = canvas(im.width, im.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); im.close?.(); return { b: await toBlob(c, 'image/jpeg', q), w: c.width, h: c.height }; }
@@ -718,7 +821,7 @@ async function pageImages(fmt) {
 }
 /* ---- delivery: share sheet > Claude downloads > plain download ---- */
 let dlP = null; const getDL = () => dlP || (dlP = self.claude?.use ? Promise.race([self.claude.use('downloads'), sleep(8000).then(() => null)]).catch(() => null) : Promise.resolve(null));
-const MIME = { pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', zip: 'application/zip', jpg: 'image/jpeg', png: 'image/png' };
+const MIME = { tsv: 'text/tab-separated-values', pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', zip: 'application/zip', jpg: 'image/jpeg', png: 'image/png' };
 async function deliver(files, { share = false } = {}) {
   const fl = files.map(f => new File([f.blob], f.name, { type: MIME[f.name.split('.').pop()] || f.blob.type }));
   if (share && navigator.canShare && navigator.share) {
@@ -729,10 +832,11 @@ async function deliver(files, { share = false } = {}) {
   if (dl) {
     let saved = 0;
     for (const f of fl) {
-      try { await dl.save({ filename: f.name, data: f }); saved++; }
+      const fname = f.name.replace(/\.tsv$/, '.txt');
+      try { await dl.save({ filename: fname, data: f }); saved++; }
       catch (e) {
         if (e?.code === 'declined') { toast('Save cancelled'); return; }
-        if (e?.code === 'rate_limited') { await sleep(2500); try { await dl.save({ filename: f.name, data: f }); saved++; continue; } catch {} }
+        if (e?.code === 'rate_limited') { await sleep(2500); try { await dl.save({ filename: fname, data: f }); saved++; continue; } catch {} }
         if (e?.code === 'host_unavailable') { toast('This app can’t save files. Open the scanner on claude.ai in your browser to save.', 5000); return; }
         break;
       }
@@ -756,6 +860,8 @@ async function doExport(kind, btn) {
       return;
     }
     if (kind === 'txt') return deliver([{ name: base + '.txt', blob: new Blob([allText()], { type: 'text/plain' }) }]);
+    if (kind === 'tsv') { const t = glossTSV([F]); if (t.split('\n').length < 3) { toast('No dictionary entries yet. Scan with “Dictionary or word list” selected.', 4500); return; } return deliver([{ name: base + ' glossary.tsv', blob: new Blob([t], { type: 'text/tab-separated-values' }) }]); }
+    if (kind === 'lib') { const fs = await allFolders(); const files = [{ name: 'Pocket Scan library.md', blob: new Blob([await libraryMD()], { type: 'text/markdown' }) }]; const g = glossTSV(fs); if (g.split('\n').length > 2) files.push({ name: 'Pocket Scan glossary.tsv', blob: new Blob([g]) }); return deliver(files, { share: true }); }
     if (kind === 'md') return deliver([{ name: base + ' (AI pack).md', blob: new Blob([aiPack()], { type: 'text/markdown' }) }]);
     if (kind === 'pdf') return deliver([{ name: base + '.pdf', blob: await folderPDF() }]);
     if (kind === 'jpg' || kind === 'png') { const im = await pageImages(kind); if (im.length > 3 && !(navigator.canShare && navigator.share)) { const z = await buildZip(im.map(x => ({ name: x.name, data: x.blob }))); return deliver([{ name: `${base} ${kind.toUpperCase()}.zip`, blob: z }]); } return deliver(im, { share: true }); }
@@ -763,6 +869,7 @@ async function doExport(kind, btn) {
       const pdf = await folderPDF();
       if (kind === 'share') return deliver([{ name: base + '.pdf', blob: pdf }, { name: base + ' (AI pack).md', blob: new Blob([aiPack()]) }], { share: true });
       const files = [{ name: base + '.pdf', data: pdf }, { name: 'all text.txt', data: allText() }, { name: 'AI pack.md', data: aiPack() }];
+      if (glossRows(F).length) files.push({ name: 'glossary.tsv', data: glossTSV([F]) });
       F.pages.forEach((p, i) => { if (p.out) files.push({ name: `pages/page-${String(i + 1).padStart(3, '0')}.${p.outType}`, data: p.out }); });
       return deliver([{ name: base + '.zip', blob: await buildZip(files) }]);
     }
@@ -776,7 +883,8 @@ function drawModes() {
   $('#optIllus').hidden = set.mode !== 'illus'; $('#optScan').hidden = set.mode !== 'scan';
   $$('[data-bg]').forEach(b => b.setAttribute('aria-pressed', b.dataset.bg === set.bg));
   $$('[data-sc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sc === set.sc));
-  $('#customColor').value = set.custom; $('#autocrop').checked = set.autocrop; $('#ocrScan').checked = set.ocrScan;
+  $('#customColor').value = set.custom; $('#autocrop').checked = set.autocrop; $('#ocrScan').checked = set.ocrScan; $('#compact').checked = set.compact;
+  $$('[data-kind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === set.kind));
   $('#camLbl').textContent = F && F.pages.length ? 'Scan next page' : 'Scan page';
 }
 function statusOf(p) {
@@ -802,7 +910,15 @@ function bindMain() {
   $$('[data-sc]').forEach(b => b.addEventListener('click', () => { set.sc = b.dataset.sc; saveSet(); drawModes(); }));
   $('#autocrop').addEventListener('change', e => { set.autocrop = e.target.checked; saveSet(); });
   $('#ocrScan').addEventListener('change', e => { set.ocrScan = e.target.checked; saveSet(); });
-  for (const id of ['#cam', '#pick']) $(id).addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); });
+  $('#compact').addEventListener('change', e => { set.compact = e.target.checked; saveSet(); });
+  $$('[data-kind]').forEach(b => b.addEventListener('click', () => { set.kind = b.dataset.kind; saveSet(); drawModes(); }));
+  $('#keySave').addEventListener('click', () => { const k = $('#apiKey').value.trim(); if (!/^sk-ant-/.test(k)) { toast('That doesn’t look like a Claude API key (starts with sk-ant-)'); return; } try { localStorage.setItem('pocketscan.key', k); } catch {} $('#apiKey').value = ''; drawReader(); toast('Key saved on this device. New pages will be read by Claude.'); });
+  $('#keyClear').addEventListener('click', () => { try { localStorage.removeItem('pocketscan.key'); } catch {} drawReader(); toast('Key removed'); });
+  let qT; $('#q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(runSearch, 200); });
+  $('#results').addEventListener('click', async e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f !== F.id) { dbPut(F); const f = (await dbAll()).find(x => x.id === b.dataset.f); if (f) useFolder(f); } openViewer(+b.dataset.p); vTab('txt'); });
+  for (const [id, fn] of [['#revRetake', () => retake(review.id, true)], ['#revView', () => { const i = F.pages.findIndex(p => p.id === review.id); hideReview(); if (i >= 0) openViewer(i); }], ['#revNext', () => { hideReview(); startScan(); }], ['#revX', hideReview]]) $(id).addEventListener('click', fn);
+  $('#pick').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); });
+  $('#cam').addEventListener('change', async e => { const f = [...e.target.files]; e.target.value = ''; const made = await addFiles(f); if (made?.length) showReview(made[made.length - 1]); });
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
   document.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) addFiles(f); });
@@ -835,8 +951,10 @@ function bindViewer() {
   $('#vPrev').addEventListener('click', () => { if (vi > 0) { vi--; vTab(vt === 'crop' ? 'img' : vt); refreshViewer(true); } });
   $('#vNext').addEventListener('click', () => { if (vi < F.pages.length - 1) { vi++; vTab(vt === 'crop' ? 'img' : vt); refreshViewer(true); } });
   $('#vText').addEventListener('input', e => { const p = F.pages[vi]; if (p) { p.text = e.target.value; persist(); } });
+  $('#vRetake').addEventListener('click', () => retake(F.pages[vi]?.id, false));
+  $('#retakeIn').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !retakeId) return; const p = F.pages.find(x => x.id === retakeId); if (!p) return; const im = await importFile(f); Object.assign(p, { src: im.src, w: im.w, h: im.h, quad: set.autocrop ? detectQuad(im.cv) : null, rot: 0, text: '' }); process(p); toast('Photo replaced'); refreshViewer(true); });
   $('#vRot').addEventListener('click', () => { const p = F.pages[vi]; p.rot = ((p.rot || 0) + 90) % 360; process(p, false); });
-  $('#vMode').addEventListener('change', e => { const p = F.pages[vi]; const was = p.mode; p.mode = e.target.value; p.opt = { bg: set.bg, custom: set.custom, sc: set.sc }; process(p, (p.mode === 'illus') !== (was === 'illus') || !p.text); });
+  $('#vMode').addEventListener('change', e => { const p = F.pages[vi]; const was = p.mode; p.mode = e.target.value; p.opt = { bg: set.bg, custom: set.custom, sc: set.sc, compact: set.compact }; process(p, (p.mode === 'illus') !== (was === 'illus') || !p.text); });
   $('#vLeft').addEventListener('click', () => { if (vi > 0) { const a = F.pages; [a[vi - 1], a[vi]] = [a[vi], a[vi - 1]]; vi--; persist(); drawPages(); refreshViewer(true); } });
   $('#vRight').addEventListener('click', () => { const a = F.pages; if (vi < a.length - 1) { [a[vi + 1], a[vi]] = [a[vi], a[vi + 1]]; vi++; persist(); drawPages(); refreshViewer(true); } });
   $('#vReocr').addEventListener('click', () => { const p = F.pages[vi]; p.err = ''; p.ocr = 'none'; sampleP = sampleP && sampleP.then(s => s || null); queueOCR(p); refreshViewer(); vTab('txt'); });
@@ -897,6 +1015,39 @@ function bindLib() {
 }
 
 
+/* ================= review, retake, search ================= */
+const review = { id: null, url: null };
+function showReview(p) {
+  review.id = p.id; const n = F.pages.indexOf(p) + 1;
+  $('#revTxt').textContent = `Page ${n} added`;
+  if (review.url) URL.revokeObjectURL(review.url); review.url = URL.createObjectURL(p.src); $('#revImg').src = review.url;
+  $('#review').hidden = false;
+}
+function hideReview() { $('#review').hidden = true; }
+let retakeId = null;
+function retake(id, fromReview) {
+  if (!id) return;
+  if (fromReview) { const i = F.pages.findIndex(p => p.id === id); if (i >= 0) { F.pages.splice(i, 1); persist(); drawPages(); } hideReview(); toast('Removed. Take the photo again.'); startScan(); return; }
+  retakeId = id;
+  $('#retakeIn').click();
+}
+const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019\u2018\u02bc´`]/g, "'").toLowerCase();
+async function runSearch() {
+  const q = $('#q').value.trim(), ul = $('#results');
+  if (q.length < 2) { ul.innerHTML = ''; return; }
+  const fq = fold(q), hits = [];
+  for (const f of await allFolders()) f.pages.forEach((p, i) => {
+    const t = p.text || ''; const ft = fold(t); let k = ft.indexOf(fq); if (k < 0) return;
+    const a = Math.max(0, k - 50), b = Math.min(t.length, k + fq.length + 70);
+    hits.push({ f, i, pre: (a ? '…' : '') + t.slice(a, k), m: t.slice(k, k + fq.length), post: t.slice(k + fq.length, b) + (b < t.length ? '…' : '') });
+  });
+  ul.innerHTML = hits.length ? hits.slice(0, 60).map(h => `<li><button type="button" data-f="${esc(h.f.id)}" data-p="${h.i}"><b>${esc(h.f.name)} · page ${h.i + 1}</b><span>${esc(h.pre)}<mark>${esc(h.m)}</mark>${esc(h.post)}</span></button></li>`).join('') + (hits.length > 60 ? `<li class="note">${hits.length - 60} more matches. Narrow the search.</li>` : '') : '<li class="note">No matches in any folder.</li>';
+}
+function drawReader() {
+  const hosted = !self.claude?.use; $('#reader').hidden = !hosted; if (!hosted) return;
+  $('#readerSum').textContent = getKey() ? 'Text reader: Claude (API key saved)' : 'Text reader: on-device (basic). Tap for Claude quality';
+}
+
 /* ================= camera ================= */
 const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 function camAllowed() {
@@ -927,7 +1078,10 @@ async function shoot() {
   const f = $('#flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 60);
   const b = await toBlob(c, 'image/jpeg', 0.9);
   live.n++; $('#liveCount').textContent = `${live.n} page${live.n === 1 ? '' : 's'} taken · keep going or tap Done`;
-  addFiles([new File([b], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' })]);
+  if (live.url) URL.revokeObjectURL(live.url); live.url = URL.createObjectURL(b);
+  const lb = $('#liveLast'); lb.style.backgroundImage = `url("${live.url}")`; lb.hidden = false; $('#liveRetake').hidden = false;
+  const made = await addFiles([new File([b], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' })]);
+  live.lastId = made?.[0]?.id;
 }
 function showHelp(msg) { if (msg) $('#camHelpTxt').textContent = msg; $('#camHelp').hidden = false; $('#camHelp').scrollIntoView({ block: 'nearest' }); }
 async function startScan() {
@@ -953,6 +1107,11 @@ function bindLive() {
   $('#liveDone').addEventListener('click', closeLive);
   $('#live').addEventListener('close', stopLive);
   $('#livePick').addEventListener('click', () => $('#pick').click());
+  const dropLast = () => { const i = F.pages.findIndex(p => p.id === live.lastId); if (i >= 0) { F.pages.splice(i, 1); persist(); drawPages(); live.n = Math.max(0, live.n - 1); } live.lastId = null; $('#liveLast').hidden = $('#liveRetake').hidden = true; $('#peek').hidden = true; $('#liveCount').textContent = 'Last photo removed · take it again'; };
+  $('#liveRetake').addEventListener('click', dropLast);
+  $('#peekRetake').addEventListener('click', dropLast);
+  $('#liveLast').addEventListener('click', () => { if (!live.url) return; $('#peekImg').src = live.url; $('#peek').hidden = false; });
+  $('#peekKeep').addEventListener('click', () => { $('#peek').hidden = true; });
   $('#liveFlip').addEventListener('click', async () => { live.facing = live.facing === 'environment' ? 'user' : 'environment'; const n = live.n; try { await openLive(); live.n = n; } catch { toast('Could not switch camera'); } });
   document.addEventListener('keydown', e => { if ($('#live').open && (e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); shoot(); } });
 }
@@ -982,7 +1141,7 @@ async function start(data) {
   if (last) useFolder(last); else { set.folderId = F.id; saveSet(); }
   const share = !!(navigator.canShare && navigator.share);
   $('#where').textContent = share ? 'Share opens your phone’s share sheet (Gmail, Claude, Messages, Drive, Samsung Notes).' : 'Each button saves the file to your phone. From your Files or Downloads app you can send it to Gmail, Claude or Samsung Notes. Copy text pastes straight into a chat.';
-  getSample(); getDL(); hostedExtras();
+  getSample(); getDL(); hostedExtras(); drawReader();
 }
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 self.__ps = { analyse, layoutRegions, detectQuad, renderPage, buildPDF, buildZip, cleanText, get F() { return F; }, addFiles, folderPDF, aiPack, allText };
